@@ -7,19 +7,20 @@ Designed for **Fedora Sway Atomic** (Sericea) and **Debian/Ubuntu** systems.
 - **Symlink-Free**: Managed as a **bare Git repository** (`~/.dotfiles`),
   avoiding the clutter of symlink managers.
 - **Atomic-Ready**: Optimized for Fedora's immutable variants with automated
-  host layering and toolbox provisioning.
+  host enrichment via **systemd-sysexts** and toolbox provisioning.
 - **Privacy-First**: A **Layered Profile Strategy** keeps private tokens and
   identities out of the public Git history.
 - **Single Source of Truth**: Shared shell logic and binaries ensure a consistent
-  experience across Bash, Zsh, and Fish.
+  experience across Bash, Zsh, and Fish. Seamless host/toolbox integration via
+  automatic wrapper scripts.
 
 ---
 
 ## Quick Start (Bootstrap)
 
 Replicate this entire environment on a fresh installation with one command. It
-installs `git`, clones the repo, provisions system packages, and initializes the
-default toolbox.
+configures `systemd-sysexts` for `git`, clones the repo, provisions system
+packages via sysexts, and initializes the default toolbox.
 
 ```bash
 curl -sL https://raw.githubusercontent.com/derkling/dotfiles/master/bootstrap.sh | bash
@@ -52,16 +53,22 @@ on top of the generic configuration.
 ### 2. Dependency Management (`Fedfiles`, `Debfile`, `Cargofile`)
 Dependencies are tracked in specialized files in `~/.config/`. All files support
 an optional `.{hostname}` suffix for machine-specific overrides:
-- `Fedfile.system`: Host packages for `rpm-ostree`.
+- `Fedfile.system`: Host packages via `systemd-sysexts`.
 - `Fedfile.toolbox`: Development tools for the default container.
 - `Debfile` / `Pacfile`: Core packages for Debian/Ubuntu or Arch systems.
 - `Cargofile`: Rust-based programs installed via `cargo`.
 
 
-### 3. Automatic Toolbox Entry
-On Atomic systems, spawning an interactive shell on the host automatically
-teleports you into the default `fedora-toolbox-43` (or current version). Use
-`exit` to return to the host shell.
+### 3. Automatic Toolbox & Host Integration
+On Atomic systems:
+- **Host -> Toolbox**: Running a command that is only in the toolbox (e.g.,
+  `alacritty`, `yazi`) automatically executes `toolbox run <cmd>`.
+- **Toolbox -> Host**: Running a command that is only on the host (e.g., `gh`,
+  `tmux`) from within a toolbox container automatically executes
+  `flatpak-spawn --host <cmd>`.
+- **Teleport**: Spawning an interactive shell on the host automatically
+  teleports you into the default `fedora-toolbox-44` (or current version). Use
+  `exit` to return to the host shell.
 
 ---
 

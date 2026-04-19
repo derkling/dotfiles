@@ -18,8 +18,13 @@ help:
 
 bootstrap:
 	@echo "Bootstrapping system..."
-	@if [ -f /run/host/etc/os-release ] && grep -q "VARIANT_ID=.*-atomic" /run/host/etc/os-release; then \
-		bash ~/.local/bin/bootstrap-system; \
+	@IS_ATOMIC=$$(grep -q "VARIANT_ID=.*-atomic" /etc/os-release 2>/dev/null && echo "yes" || (grep -q "VARIANT_ID=.*-atomic" /run/host/etc/os-release 2>/dev/null && echo "yes" || echo "no")); \
+	if [ "$$IS_ATOMIC" = "yes" ]; then \
+		if [ -f /run/.containerenv ]; then \
+			flatpak-spawn --host bash ~/.local/bin/bootstrap-system; \
+		else \
+			bash ~/.local/bin/bootstrap-system; \
+		fi; \
 	elif [ -f /etc/os-release ] && grep -E -q "ID=(debian|ubuntu)" /etc/os-release; then \
 		$(MAKE) install-deps; \
 	else \

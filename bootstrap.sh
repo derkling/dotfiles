@@ -25,7 +25,15 @@ fi
 if ! command -v git &>/dev/null; then
     ansi_green "Installing git..."
     if [[ "$OS_VARIANT_ID" == *"-atomic"* ]]; then
-        sudo rpm-ostree install --apply-live git
+        ansi_green "Configuring systemd-sysexts for git..."
+        sudo mkdir -p /var/lib/extensions /var/lib/extensions.d
+        sudo restorecon -R /var/lib/extensions /var/lib/extensions.d
+        sudo systemctl enable --now systemd-sysext.service
+        sudo mkdir -p /etc/sysupdate.git.d
+        sudo curl -L -o /etc/sysupdate.git.d/git.conf \
+            https://fedora-sysexts.github.io/fedora/git/git.conf
+        sudo systemd-sysupdate update --component git
+        sudo systemctl restart systemd-sysext.service
     elif [[ "$OS_ID" == "debian" ]] || [[ "$OS_ID" == "ubuntu" ]]; then
         sudo apt-get update && sudo apt-get install -y git
     else

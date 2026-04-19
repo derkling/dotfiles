@@ -2,20 +2,19 @@
 #
 # These packages are installed inside the 'fedora-toolbox-$VERSION' container.
 # They provide the full set of development, hacking, and daily-use tools.
+#
+# NOTE: add here only apps which are not system wide and/or available via
+# systemd-sysexts components.
 
 # Core CLI Utilities
-eza      # Modern ls replacement
-fish     # Interactive shell
-fzf      # Fuzzy finder
-git      # Version control
-htop     # Interactive process viewer
-jq       # Command-line JSON processor
-ncdu     # NCurses disk usage analyzer
-ranger   # Console file manager with VI keybindings
-tig      # Text-mode interface for Git
-tmux     # Terminal multiplexer
-tree     # Recursive directory listing
-zoxide   # Smarter 'cd' command
+alacritty # Terminal emulator with GPU acceleration
+eza       # Modern, colorized replacement for 'ls'
+fzf       # Command-line fuzzy finder (used by fish history and config commands)
+htop      # Interactive process viewer
+jq        # Command-line JSON processor
+ncdu      # NCurses disk usage analyzer
+tig       # Text-mode interface for Git
+tree      # Recursive directory listing
 
 # Editors & Viewing
 glow     # Terminal Markdown renderer
