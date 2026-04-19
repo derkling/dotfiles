@@ -1,0 +1,40 @@
+#!/bin/bash
+# host-toolbox-wrapper - Seamless host/toolbox command execution
+
+cmd=$(basename "$0")
+
+# 1. Detect environment
+IS_HOST=false
+IS_CONTAINER=false
+if [ -f /etc/os-release ] && grep -q "VARIANT_ID=.*-atomic" /etc/os-release; then
+    IS_HOST=true
+elif [ -f /run/.containerenv ]; then
+    IS_CONTAINER=true
+fi
+
+# 2. Try to find the command natively (outside of ~/.local/bin)
+# We use 'type -a -p' to find all occurrences and filter out the one in ~/.local/bin
+REAL_CMD=$(type -a -p "$cmd" | grep -v "$HOME/.local/bin/$cmd" | head -n 1)
+
+# 3. Execution logic
+if [ "$IS_HOST" = true ]; then
+    # On host: if not found natively, try toolbox
+    if [ -z "$REAL_CMD" ]; then
+        # Check if we should even try toolbox (only for toolbox-listed apps)
+        # For simplicity, we just try it.
+        exec toolbox run "$cmd" "$@"
+    fi
+elif [ "$IS_CONTAINER" = true ]; then
+    # In container: if not found natively, try host
+    if [ -z "$REAL_CMD" ]; then
+        exec flatpak-spawn --host "$cmd" "$@"
+    fi
+fi
+
+# 4. Final fallback: run natively if found, or fail to avoid recursion
+if [ -n "$REAL_CMD" ]; then
+    exec "$REAL_CMD" "$@"
+else
+    echo "$cmd: command not found (not found natively, in host, or in toolbox)" >&2
+    exit 127
+fi

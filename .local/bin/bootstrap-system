@@ -68,72 +68,34 @@ for cargofile in "Cargofile" "Cargofile.$HOSTNAME"; do
     fi
 done
 
-# 5. Generate Wrapper Scripts
-ansi_green "Generating wrapper scripts for host/toolbox integration..."
+# 5. Setup Wrapper Symlinks
+ansi_green "Setting up wrapper symlinks for host/toolbox integration..."
 WRAPPER_SCRIPT="$HOME/.local/bin/host-toolbox-wrapper"
 
-cat << 'EOF' > "$WRAPPER_SCRIPT"
-#!/bin/bash
-# Automatically generated wrapper for host/toolbox integration
-cmd=$(basename "$0")
-
-# 1. Detect environment
-IS_HOST=false
-IS_CONTAINER=false
-if [ -f /etc/os-release ] && grep -q "VARIANT_ID=.*-atomic" /etc/os-release; then
-    IS_HOST=true
-elif [ -f /run/.containerenv ]; then
-    IS_CONTAINER=true
-fi
-
-# 2. Try to find the command natively (outside of ~/.local/bin)
-# We use 'type -a -p' to find all occurrences and filter out the one in ~/.local/bin
-REAL_CMD=$(type -a -p "$cmd" | grep -v "$HOME/.local/bin/$cmd" | head -n 1)
-
-# 3. Execution logic
-if [ "$IS_HOST" = true ]; then
-    # On host: if not found natively, try toolbox
-    if [ -z "$REAL_CMD" ]; then
-        # Check if we should even try toolbox (only for toolbox-listed apps)
-        # For simplicity, we just try it.
-        exec toolbox run "$cmd" "$@"
-    fi
-elif [ "$IS_CONTAINER" = true ]; then
-    # In container: if not found natively, try host
-    if [ -z "$REAL_CMD" ]; then
-        exec flatpak-spawn --host "$cmd" "$@"
-    fi
-fi
-
-# 4. Final fallback: run natively if found, or fail to avoid recursion
-if [ -n "$REAL_CMD" ]; then
-    exec "$REAL_CMD" "$@"
+if [ ! -x "$WRAPPER_SCRIPT" ]; then
+    ansi_yellow "Warning: $WRAPPER_SCRIPT not found or not executable."
 else
-    echo "$cmd: command not found (not found natively, in host, or in toolbox)" >&2
-    exit 127
-fi
-EOF
-chmod +x "$WRAPPER_SCRIPT"
-
-# Link tools from Fedfile.system and Fedfile.toolbox
-# We use cat to avoid filename prefixing in grep output
-ALL_TOOLS=$(cat "$HOME/.config/Fedfile.system" "$HOME/.config/Fedfile.toolbox" | grep -e '^[a-zA-Z]' | awk '{print $1}' | sort -u)
-for TOOL in $ALL_TOOLS; do
-    # Do not wrap core shell components or the wrapper itself
-    if [[ "$TOOL" == "fish" || "$TOOL" == "distrobox" || "$TOOL" == "host-toolbox-wrapper" ]]; then
-        continue
-    fi
-    # If a file with the same name already exists in ~/.local/bin
-    if [ -e "$HOME/.local/bin/$TOOL" ]; then
-        # If it is already a symlink to our wrapper, we are fine
-        if [ -L "$HOME/.local/bin/$TOOL" ] && [ "$(readlink "$HOME/.local/bin/$TOOL")" == "host-toolbox-wrapper" ]; then
-             continue
+    # Link tools from Fedfile.system and Fedfile.toolbox
+    # We use cat to avoid filename prefixing in grep output
+    ALL_TOOLS=$(cat "$HOME/.config/Fedfile.system" "$HOME/.config/Fedfile.toolbox" | grep -e '^[a-zA-Z]' | awk '{print $1}' | sort -u)
+    for TOOL in $ALL_TOOLS; do
+        # Do not wrap core shell components or the wrapper itself
+        if [[ "$TOOL" == "fish" || "$TOOL" == "distrobox" || "$TOOL" == "host-toolbox-wrapper" || "$TOOL" == "gh" ]]; then
+            continue
         fi
-        # If it's a real file or different symlink, don't overwrite
-        # Special case: allow overwriting if it was a previously generated wrapper link
-        continue
-    fi
-    ln -s "host-toolbox-wrapper" "$HOME/.local/bin/$TOOL"
-done
+        
+        TARGET="$HOME/.local/bin/$TOOL"
+        # If a file with the same name already exists
+        if [ -e "$TARGET" ]; then
+            # If it is already a symlink to our wrapper, we are fine
+            if [ -L "$TARGET" ] && [ "$(readlink "$TARGET")" == "host-toolbox-wrapper" ]; then
+                 continue
+            fi
+            # If it's a real file or different symlink, don't overwrite
+            continue
+        fi
+        ln -s "host-toolbox-wrapper" "$TARGET"
+    done
+fi
 
 ansi_green "Bootstrap complete! You may need to reboot or restart your session."
