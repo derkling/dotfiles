@@ -1,0 +1,54 @@
+#!/bin/bash
+# sysext_search - Search for available system extensions
+
+# Ensure we run on the host
+if [ -f /run/.containerenv ]; then
+    exec flatpak-spawn --host "$HOME/.local/bin/sysext_search" "$@"
+fi
+
+TERM=$1
+
+ansi_blue() { echo -e "\033[0;34m$1\033[0m"; }
+ansi_green() { echo -e "\033[0;32m$1\033[0m"; }
+
+fetch_repos() {
+    local repo=$1
+    local label=$2
+    
+    # Use GitHub API to list directories
+    # We use a simple curl + grep to avoid strict jq dependency on bare host,
+    # though our wrapper should handle it if available.
+    # To be safe and fast, let's use a simple pattern match on the JSON.
+    curl -s "https://api.github.com/repos/fedora-sysexts/${repo}/contents/" | \
+        grep '"type": "dir"' -B 1 | \
+        grep '"name":' | \
+        sed -E 's/.*"name": "([^"]+)".*/\1/' | \
+        grep -vE "^\."
+}
+
+search_in() {
+    local repo=$1
+    local label=$2
+    local term=$3
+    
+    local list=$(fetch_repos "$repo")
+    if [ -n "$term" ]; then
+        list=$(echo "$list" | grep -i "$term")
+    fi
+    
+    if [ -n "$list" ]; then
+        ansi_blue "--- $label Extensions ---"
+        echo "$list" | sed 's/^/  /'
+        echo
+    fi
+}
+
+if [ -z "$TERM" ]; then
+    ansi_green "Listing all available extensions..."
+else
+    ansi_green "Searching for extensions matching: $TERM..."
+fi
+echo
+
+search_in "fedora" "Official" "$TERM"
+search_in "community" "Community" "$TERM"

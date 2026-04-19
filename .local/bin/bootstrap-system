@@ -26,26 +26,10 @@ for fedfile in "Fedfile.system" "Fedfile.system.$HOSTNAME"; do
     if [[ -f "$HOME/.config/$fedfile" ]]; then
         ansi_green "Layering host packages from $fedfile via systemd-sysexts..."
 
-        # Ensure systemd-sysexts is ready
-        sudo install -d -m 0755 -o 0 -g 0 "/var/lib/extensions" "/var/lib/extensions.d"
-        sudo restorecon -RFv "/var/lib/extensions" "/var/lib/extensions.d"
-        sudo systemctl enable --now systemd-sysext.service
-
         PACKAGES=$(grep -e '^[a-zA-Z]' "$HOME/.config/$fedfile" | awk '{print $1}')
         for PKG in $PACKAGES; do
-            ansi_green "Configuring sysext: $PKG"
-            sudo install -d -m 0755 -o 0 -g 0 "/etc/sysupdate.${PKG}.d"
-            # Download config if not present
-            if [ ! -f "/etc/sysupdate.${PKG}.d/${PKG}.conf" ]; then
-                sudo curl -L -o "/etc/sysupdate.${PKG}.d/${PKG}.conf" \
-                    "https://fedora-sysexts.github.io/fedora/${PKG}/${PKG}.conf"
-            fi
-            # Fetch the sysext image
-            sudo /usr/lib/systemd/systemd-sysupdate update --component "${PKG}"
+            sysext_install "${PKG}"
         done
-
-        # Refresh sysexts to merge them
-        sudo systemctl restart systemd-sysext.service
     fi
 done
 

@@ -1,0 +1,24 @@
+#!/bin/bash
+# sysext_status - Show status of system extensions
+
+# Ensure we run on the host
+if [ -f /run/.containerenv ]; then
+    exec flatpak-spawn --host "$HOME/.local/bin/sysext_status" "$@"
+fi
+
+ansi_blue() { echo -e "\033[0;34m$1\033[0m"; }
+
+ansi_blue "--- systemd-sysext Status (Merged) ---"
+systemd-sysext list 2>/dev/null || echo "No extensions currently merged."
+
+echo
+ansi_blue "--- Configured Components (/etc/sysupdate.*.d) ---"
+ls -d /etc/sysupdate.*.d 2>/dev/null | sed 's|/etc/sysupdate.||;s/.d//' || echo "No components configured."
+
+echo
+ansi_blue "--- Extension Images (/var/lib/extensions) ---"
+ls -lh /var/lib/extensions /var/lib/extensions.d 2>/dev/null || echo "No images found."
+
+echo
+ansi_blue "--- systemd-sysext Service ---"
+systemctl status systemd-sysext.service --no-pager

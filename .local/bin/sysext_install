@@ -1,0 +1,41 @@
+#!/bin/bash
+# sysext_install - Install a new system extension
+
+# Ensure we run on the host
+if [ -f /run/.containerenv ]; then
+    exec flatpak-spawn --host "$HOME/.local/bin/sysext_install" "$@"
+fi
+
+set -e
+
+PKG=${1:? "Usage: $0 <package_name>"}
+ansi_green() { echo -e "\033[0;32m$1\033[0m"; }
+
+ansi_green "Installing sysext: $PKG..."
+
+# 1. Setup directories
+sudo mkdir -p "/etc/sysupdate.${PKG}.d"
+sudo mkdir -p /var/lib/extensions /var/lib/extensions.d
+
+# 2. Download configuration
+if [ ! -f "/etc/sysupdate.${PKG}.d/${PKG}.conf" ]; then
+    # Try official repo first
+    URL="https://fedora-sysexts.github.io/fedora/${PKG}/${PKG}.conf"
+    if ! sudo curl -L -s -f -o "/etc/sysupdate.${PKG}.d/${PKG}.conf" "$URL"; then
+        # Try community repo second
+        URL="https://fedora-sysexts.github.io/community/${PKG}/${PKG}.conf"
+        if ! sudo curl -L -s -f -o "/etc/sysupdate.${PKG}.d/${PKG}.conf" "$URL"; then
+            echo "Error: Could not find configuration for $PKG in official or community repos." >&2
+            sudo rm -rf "/etc/sysupdate.${PKG}.d"
+            exit 1
+        fi
+    fi
+fi
+
+# 3. Fetch the extension image
+sudo systemd-sysupdate update --component "${PKG}"
+
+# 4. Activate
+sudo systemctl restart systemd-sysext.service
+
+ansi_green "Extension $PKG installed and activated."

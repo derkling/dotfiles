@@ -1,0 +1,26 @@
+#!/bin/bash
+# sysext_uninstall - Remove a system extension
+
+# Ensure we run on the host
+if [ -f /run/.containerenv ]; then
+    exec flatpak-spawn --host "$HOME/.local/bin/sysext_uninstall" "$@"
+fi
+
+set -e
+
+PKG=${1:? "Usage: $0 <package_name>"}
+ansi_yellow() { echo -e "\033[0;33m$1\033[0m"; }
+
+ansi_yellow "Uninstalling sysext: $PKG..."
+
+# 1. Remove configuration
+sudo rm -rf "/etc/sysupdate.${PKG}.d"
+
+# 2. Remove images
+sudo rm -f "/var/lib/extensions/${PKG}.raw"
+sudo rm -f "/var/lib/extensions.d/${PKG}.raw"
+
+# 3. Deactivate (unmerge)
+sudo systemctl restart systemd-sysext.service
+
+ansi_yellow "Extension $PKG uninstalled."

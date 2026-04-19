@@ -1,0 +1,23 @@
+#!/bin/bash
+# sysext_update - Update system extensions
+
+# Ensure we run on the host
+if [ -f /run/.containerenv ]; then
+    exec flatpak-spawn --host "$HOME/.local/bin/sysext_update" "$@"
+fi
+
+set -e
+
+PKG=$1
+ansi_green() { echo -e "\033[0;32m$1\033[0m"; }
+
+if [ -n "$PKG" ]; then
+    ansi_green "Updating sysext component: $PKG..."
+    sudo systemd-sysupdate update --component "$PKG"
+else
+    ansi_green "Updating all sysext components..."
+    sudo systemd-sysupdate update
+fi
+
+sudo systemctl restart systemd-sysext.service
+ansi_green "Update complete."

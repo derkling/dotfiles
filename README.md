@@ -66,6 +66,12 @@ On Atomic systems:
 - **Toolbox -> Host**: Running a command that is only on the host (e.g., `gh`,
   `tmux`) from within a toolbox container automatically executes
   `flatpak-spawn --host <cmd>`.
+- **System Extensions Management**: Custom commands to manage `systemd-sysexts`:
+  - `sysext_status`: Show active extensions and images.
+  - `sysext_search [term]`: Search for available extensions (Official & Community).
+  - `sysext_install <pkg>`: Download and activate a new extension.
+  - `sysext_update [pkg]`: Update one or all extensions.
+  - `sysext_uninstall <pkg>`: Remove an extension.
 - **Teleport**: Spawning an interactive shell on the host automatically
   teleports you into the default `fedora-toolbox-44` (or current version). Use
   `exit` to return to the host shell.
