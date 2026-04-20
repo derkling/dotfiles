@@ -5,7 +5,6 @@
 
 # Unix Utilities & Terminal
 emacs               # Real-time display editor
-aterm               # AfterStep terminal emulator
 screen              # Window manager that multiplexes terminals
 terminator          # Multiple terminals in one window
 autojump            # Faster way to navigate your filesystem
