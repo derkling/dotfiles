@@ -35,9 +35,8 @@ function load_posix_aliases
     # We pass DOTFILES_HOSTNAME and HOME to ensure logic in aliases.sh works.
     for line in (env -i DOTFILES_HOSTNAME="$DOTFILES_HOSTNAME" HOME="$HOME" bash --norc --noprofile -c "source $file; alias" 2>/dev/null)
         # Bash output: alias name='value'
-        # We transform it to: alias name 'value' for Fish.
-        set -l cmd (string replace -m 1 "=" " " "$line")
-        eval "$cmd"
+        # Fish supports this exact syntax for alias definition.
+        eval "$line"
     end
 end
 
