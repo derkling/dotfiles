@@ -177,7 +177,59 @@ require("lazy").setup({
     end,
   },
 
-  -- 4. Which-Key (The famous Spacemacs popup menu)
+  -- 4. LSP Support
+  {
+    "neovim/nvim-lspconfig",
+    dependencies = {
+      "williamboman/mason.nvim",
+      "williamboman/mason-lspconfig.nvim",
+      "p00f/clangd_extensions.nvim",
+    },
+    config = function()
+      require("mason").setup()
+      require("mason-lspconfig").setup({
+        ensure_installed = { "clangd" },
+      })
+
+      local lsp_util = require("lspconfig.util")
+      local capabilities = vim.lsp.protocol.make_client_capabilities()
+
+      -- Neovim 0.11+ way to configure LSP
+      vim.lsp.config('clangd', {
+        capabilities = capabilities,
+        cmd = {
+          "clangd",
+          "--background-index",
+          "--clang-tidy",
+          "--header-insertion=never",
+          "--completion-style=detailed",
+          "--function-arg-placeholders",
+          "--fallback-style=llvm",
+        },
+        root_dir = function(bufnr, on_dir)
+          local fname = vim.api.nvim_buf_get_name(bufnr)
+          on_dir(lsp_util.root_pattern("compile_commands.json", ".git")(fname))
+        end,
+      })
+      vim.lsp.enable('clangd')
+
+      -- Keymaps for navigation (Global LSP mappings)
+      vim.api.nvim_create_autocmd("LspAttach", {
+        group = vim.api.nvim_create_augroup("KernelLspConfig", {}),
+        callback = function(ev)
+          local opts = { buffer = ev.buf }
+          local builtin = require("telescope.builtin")
+
+          vim.keymap.set("n", "gd", vim.lsp.buf.definition, opts)
+          vim.keymap.set("n", "gr", builtin.lsp_references, opts)
+          vim.keymap.set("n", "gi", builtin.lsp_implementations, opts)
+          vim.keymap.set("n", "K", vim.lsp.buf.hover, opts)
+        end,
+      })
+    end,
+  },
+
+  -- 5. Which-Key (The famous Spacemacs popup menu)
   {
     "folke/which-key.nvim",
     event = "VeryLazy",
@@ -250,6 +302,9 @@ require("lazy").setup({
 
         { "<leader>s", group = "+Search/Symbol" },
         { "<leader>sc", "<cmd>nohlsearch<CR>", desc = "Clear highlight" },
+        { "<leader>sd", function() vim.lsp.buf.definition() end, desc = "Go to definition" },
+        { "<leader>si", "<cmd>Telescope lsp_implementations<CR>", desc = "Go to implementation" },
+        { "<leader>sr", "<cmd>Telescope lsp_references<CR>", desc = "Go to references" },
 
         { "<leader>t", group = "+Toggles" },
         { "<leader>tm", "<cmd>Glow<CR>", desc = "Glow Preview (Markdown)" },
