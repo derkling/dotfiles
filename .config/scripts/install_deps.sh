@@ -10,8 +10,11 @@ export DEBIAN_BUNDLE_FILE="$DIR/Debfile"
 export PACMAN_BUNDLE_FILE="$DIR/Pacfile"
 export CARGO_BUNDLE_FILE="$DIR/Cargofile"
 
+HOSTNAME=$(hostname -f | awk -F. '{print $1}')
+
 cargo_install() {
-    if [[ ! -f "$CARGO_BUNDLE_FILE" ]]; then
+    local bundle_file=$1
+    if [[ ! -f "$bundle_file" ]]; then
         return
     fi
 
@@ -24,8 +27,8 @@ cargo_install() {
         fi
     fi
 
-    ansi --green "Using $CARGO_BUNDLE_FILE bundle file"
-    for pkg in $(grep -e '^[a-zA-Z]' "$CARGO_BUNDLE_FILE" | awk '{print $1}'); do
+    ansi --green "Using $bundle_file bundle file"
+    for pkg in $(grep -e '^[a-zA-Z]' "$bundle_file" | awk '{print $1}'); do
         if ! command -v "$pkg" &>/dev/null; then
             ansi --blue "Installing $pkg via cargo..."
             cargo install "$pkg"
@@ -58,6 +61,11 @@ if [[ "${OSTYPE:?}" == "debian"* ]]; then
             ansi --green "Using $DIR/Debfile.extra bundle file"
             sudo apt-get install -y $(grep -e '^[a-zA-Z]' "$DIR/Debfile.extra" | awk '{print $1}')
         fi
+
+        if [[ -f "$DIR/Debfile.$HOSTNAME" ]]; then
+            ansi --green "Using $DIR/Debfile.$HOSTNAME bundle file"
+            sudo apt-get install -y $(grep -e '^[a-zA-Z]' "$DIR/Debfile.$HOSTNAME" | awk '{print $1}')
+        fi
 elif [[ "${OSTYPE:?}" == "arch"* ]]; then
 
 	# ask sudo upfront
@@ -65,6 +73,12 @@ elif [[ "${OSTYPE:?}" == "arch"* ]]; then
 	sudo pacman -Syy
 	ansi --green "Using $PACMAN_BUNDLE_FILE bundle file"
 	sudo pacman -S --noconfirm --needed - <"$PACMAN_BUNDLE_FILE"
+
+	if [[ -f "$DIR/Pacfile.$HOSTNAME" ]]; then
+		ansi --green "Using $DIR/Pacfile.$HOSTNAME bundle file"
+		sudo pacman -S --noconfirm --needed - <"$DIR/Pacfile.$HOSTNAME"
+	fi
 fi
 
-cargo_install
+cargo_install "$CARGO_BUNDLE_FILE"
+cargo_install "$CARGO_BUNDLE_FILE.$HOSTNAME"

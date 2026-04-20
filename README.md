@@ -49,13 +49,14 @@ on top of the generic configuration.
 | **SSH Config** | `~/.ssh/config` | `.../config.d/{profile}` | N/A |
 | **Binaries** | `~/.local/bin/` | `~/.local/bin/{profile}/` | N/A |
 
-### 2. Dependency Management
- (`Fedfiles`, `Debfile`, `Cargofile`)
-Dependencies are tracked in specialized files in `~/.config/`:
+### 2. Dependency Management (`Fedfiles`, `Debfile`, `Cargofile`)
+Dependencies are tracked in specialized files in `~/.config/`. All files support
+an optional `.{hostname}` suffix for machine-specific overrides:
 - `Fedfile.system`: Host packages for `rpm-ostree`.
 - `Fedfile.toolbox`: Development tools for the default container.
-- `Debfile`: Core packages for Debian/Ubuntu systems.
+- `Debfile` / `Pacfile`: Core packages for Debian/Ubuntu or Arch systems.
 - `Cargofile`: Rust-based programs installed via `cargo`.
+
 
 ### 3. Automatic Toolbox Entry
 On Atomic systems, spawning an interactive shell on the host automatically
