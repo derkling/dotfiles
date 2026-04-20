@@ -8,6 +8,14 @@
 [includeIf "hasconfig:remote.*.url:sso://**"]
   path = ~/.config/git/config.work
 
+# Hostname-specific configurations (loaded if present)
+[include]
+  path = ~/.config/git/config.derkling
+[include]
+  path = ~/.config/git/config.darkstar
+[include]
+  path = ~/.config/git/config.derkling5
+
 [credential]
   helper = cache
 

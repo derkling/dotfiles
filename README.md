@@ -35,18 +35,22 @@ curl -sL https://raw.githubusercontent.com/derkling/dotfiles/master/bootstrap.sh
 ## Key Features
 
 ### 1. Layered Profile Strategy
-Load different identities (e.g., `work`, `lab`) based on a profile file:
-```bash
-echo "work" > ~/.dotfiles_profile
-```
-| Subsystem | Tracked (Generic) | Ignored (Profile-Specific) |
-| :--- | :--- | :--- |
-| **Git Identity** | `~/.config/git/config` | `~/.config/git/config.{profile}` |
-| **Shell Vars** | `~/.config/shell/vars.sh` | `~/.config/shell/vars.{profile}.sh` |
-| **SSH Config** | `~/.ssh/config` | `~/.ssh/config.d/{profile}` |
-| **Binaries** | `~/.local/bin/` | `~/.local/bin/{profile}/` |
+Load different identities (e.g., `work`, `lab`) and hostname-specific settings
+on top of the generic configuration.
 
-### 2. Dependency Management (`Fedfiles`, `Debfile`, `Cargofile`)
+- **Profiles**: Managed via `~/.dotfiles_profile`.
+- **Hostnames**: Derived from the short hostname (first part of `hostname -f`).
+
+| Subsystem | Tracked (Generic) | Profile-Specific | Hostname-Specific |
+| :--- | :--- | :--- | :--- |
+| **Git Config** | `~/.config/git/config` | `.../config.{profile}` | `.../config.{hostname}` |
+| **Shell Vars** | `~/.config/shell/vars.sh` | `.../vars.{profile}.sh` | `.../vars.{hostname}.sh` |
+| **Shell Aliases**| `~/.config/shell/aliases.sh` | N/A | `.../aliases.{hostname}.sh` |
+| **SSH Config** | `~/.ssh/config` | `.../config.d/{profile}` | N/A |
+| **Binaries** | `~/.local/bin/` | `~/.local/bin/{profile}/` | N/A |
+
+### 2. Dependency Management
+ (`Fedfiles`, `Debfile`, `Cargofile`)
 Dependencies are tracked in specialized files in `~/.config/`:
 - `Fedfile.system`: Host packages for `rpm-ostree`.
 - `Fedfile.toolbox`: Development tools for the default container.
