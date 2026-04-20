@@ -1,0 +1,5 @@
+# Cargofile - Rust-based programs
+#
+# These programs are installed via 'cargo install' during bootstrap.
+
+just # A handy runner for project-specific commands

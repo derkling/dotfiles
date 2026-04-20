@@ -27,4 +27,6 @@ zathura-pdf-poppler # PDF backend for Zathura
 # Support Tools
 chafa    # Terminal graphics for image previews
 golang   # Go programming language compiler
+rust     # Rust programming language
+cargo    # Rust package manager
 poppler-utils # PDF rendering for Yazi previews

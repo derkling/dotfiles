@@ -46,11 +46,12 @@ echo "work" > ~/.dotfiles_profile
 | **SSH Config** | `~/.ssh/config` | `~/.ssh/config.d/{profile}` |
 | **Binaries** | `~/.local/bin/` | `~/.local/bin/{profile}/` |
 
-### 2. Dependency Management (`Fedfiles`)
-Dependencies are tracked in `~/.config/Fedfile.*` and `~/.config/Debfile*`.
+### 2. Dependency Management (`Fedfiles`, `Debfile`, `Cargofile`)
+Dependencies are tracked in specialized files in `~/.config/`:
 - `Fedfile.system`: Host packages for `rpm-ostree`.
 - `Fedfile.toolbox`: Development tools for the default container.
 - `Debfile`: Core packages for Debian/Ubuntu systems.
+- `Cargofile`: Rust-based programs installed via `cargo`.
 
 ### 3. Automatic Toolbox Entry
 On Atomic systems, spawning an interactive shell on the host automatically
@@ -62,7 +63,8 @@ teleports you into the default `fedora-toolbox-43` (or current version). Use
 ## Customization & Extension
 
 ### 1. Adding New Packages
-1. Add the tool name and an inline comment to the appropriate `Fedfile.*` or `Debfile`.
+1. Add the tool name and an inline comment to the appropriate `Fedfile.*`,
+   `Debfile`, or `Cargofile`.
 2. Run `make -C ~/.config bootstrap` to apply changes.
 
 ### 2. Known Issues & Workarounds

@@ -8,6 +8,32 @@ DIR=$(dirname "$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)")
 export HOMEBREW_BUNDLE_FILE="$DIR/Brewfile"
 export DEBIAN_BUNDLE_FILE="$DIR/Debfile"
 export PACMAN_BUNDLE_FILE="$DIR/Pacfile"
+export CARGO_BUNDLE_FILE="$DIR/Cargofile"
+
+cargo_install() {
+    if [[ ! -f "$CARGO_BUNDLE_FILE" ]]; then
+        return
+    fi
+
+    if ! command -v cargo &>/dev/null; then
+        ansi --yellow "Cargo not found. Installing rustc and cargo..."
+        if [[ "${OSTYPE:?}" == "debian"* ]]; then
+            sudo apt-get install -y rustc cargo
+        elif [[ "${OSTYPE:?}" == "arch"* ]]; then
+            sudo pacman -S --noconfirm --needed rust
+        fi
+    fi
+
+    ansi --green "Using $CARGO_BUNDLE_FILE bundle file"
+    for pkg in $(grep -e '^[a-zA-Z]' "$CARGO_BUNDLE_FILE" | awk '{print $1}'); do
+        if ! command -v "$pkg" &>/dev/null; then
+            ansi --blue "Installing $pkg via cargo..."
+            cargo install "$pkg"
+        else
+            ansi --blue "$pkg is already installed"
+        fi
+    done
+}
 
 if [[ "$OSTYPE" == "darwin"* ]]; then
 	ansi --green "Using $HOMEBREW_BUNDLE_FILE bundle file"
@@ -40,3 +66,5 @@ elif [[ "${OSTYPE:?}" == "arch"* ]]; then
 	ansi --green "Using $PACMAN_BUNDLE_FILE bundle file"
 	sudo pacman -S --noconfirm --needed - <"$PACMAN_BUNDLE_FILE"
 fi
+
+cargo_install

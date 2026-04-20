@@ -45,4 +45,17 @@ if [[ -f "$HOME/.config/Fedfile.toolbox" ]]; then
     toolbox run -c "$DEFAULT_TOOLBOX" sudo dnf install -y $PACKAGES
 fi
 
+# 5. Rust-based Programs (cargo)
+if [[ -f "$HOME/.config/Cargofile" ]]; then
+    ansi_green "Installing Rust-based programs from Cargofile..."
+    for pkg in $(grep -e '^[a-zA-Z]' "$HOME/.config/Cargofile" | awk '{print $1}'); do
+        if ! toolbox run -c "$DEFAULT_TOOLBOX" command -v "$pkg" &>/dev/null; then
+            ansi_green "Installing $pkg via cargo in $DEFAULT_TOOLBOX..."
+            toolbox run -c "$DEFAULT_TOOLBOX" cargo install "$pkg"
+        else
+            ansi_yellow "$pkg is already installed in $DEFAULT_TOOLBOX"
+        fi
+    done
+fi
+
 ansi_green "Bootstrap complete! You may need to reboot or restart your session."
