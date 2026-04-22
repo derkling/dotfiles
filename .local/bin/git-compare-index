@@ -1,0 +1,34 @@
+#!/bin/sh
+
+SHA1="$1"
+if [ -z "$SHA1" ]; then
+    echo "Usage: git compare-index <SHA1>" >&2
+    exit 1
+fi
+
+# Create a tree object from the current index contents
+INDEX_TREE=$(git write-tree)
+if [ $? -ne 0 ] || [ -z "$INDEX_TREE" ]; then
+    echo "Error: git write-tree failed. Make sure files are staged." >&2
+    exit 1
+fi
+
+# Create a temporary, dangling commit object representing the index state
+# This commit's parent is the current HEAD
+TEMP_COMMIT=$(echo "Temporary Index State" | git commit-tree "$INDEX_TREE" -p HEAD)
+if [ $? -ne 0 ] || [ -z "$TEMP_COMMIT" ]; then
+    echo "Error: git commit-tree failed." >&2
+    exit 1
+fi
+
+echo "Comparing diff of ${SHA1} vs. diff of Staged Changes (Index)"
+echo "(Working directory remains editable)"
+echo "Temporary commit for index: $TEMP_COMMIT"
+
+# Perform the range-diff
+git -c color.ui=always range-diff "${SHA1}~..${SHA1}" HEAD.."${TEMP_COMMIT}"
+
+
+echo "Exited range-diff viewer."
+git status
+
