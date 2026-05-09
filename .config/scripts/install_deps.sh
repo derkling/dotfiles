@@ -66,6 +66,11 @@ if [[ "${OSTYPE:?}" == "debian"* ]]; then
             ansi --green "Using $DIR/Debfile.$HOSTNAME bundle file"
             sudo apt-get install -y $(grep -e '^[a-zA-Z]' "$DIR/Debfile.$HOSTNAME" | awk '{print $1}')
         fi
+
+        # Configure Alternatives
+        if [[ -f "$DIR/scripts/setup_alternatives.sh" ]]; then
+            bash "$DIR/scripts/setup_alternatives.sh"
+        fi
 elif [[ "${OSTYPE:?}" == "arch"* ]]; then
 
 	# ask sudo upfront

@@ -77,7 +77,9 @@ if [ ! -x "$WRAPPER_SCRIPT" ]; then
 else
     # Link tools from Fedfile.system and Fedfile.toolbox
     # We use cat to avoid filename prefixing in grep output
-    ALL_TOOLS=$(cat "$HOME/.config/Fedfile.system" "$HOME/.config/Fedfile.toolbox" | grep -e '^[a-zA-Z]' | awk '{print $1}' | sort -u)
+    # We also explicitly include nvim, vim and vi to ensure they are wrapped
+    ALL_TOOLS=$(cat "$HOME/.config/Fedfile.system" "$HOME/.config/Fedfile.toolbox" | grep -e '^[a-zA-Z]' | awk '{print $1}')
+    ALL_TOOLS=$(echo -e "${ALL_TOOLS}\nnvim\nvim\nvi" | sort -u)
     for TOOL in $ALL_TOOLS; do
         # Do not wrap core shell components or the wrapper itself
         if [[ "$TOOL" == "fish" || "$TOOL" == "distrobox" || "$TOOL" == "host-toolbox-wrapper" || "$TOOL" == "gh" ]]; then
@@ -91,11 +93,20 @@ else
             if [ -L "$TARGET" ] && [ "$(readlink "$TARGET")" == "host-toolbox-wrapper" ]; then
                  continue
             fi
+            # If it is a symlink to nvim (like vim/vi), we are also fine
+            if [ -L "$TARGET" ] && [ "$(readlink "$TARGET")" == "nvim" ]; then
+                 continue
+            fi
             # If it's a real file or different symlink, don't overwrite
             continue
         fi
         ln -s "host-toolbox-wrapper" "$TARGET"
     done
+fi
+
+# 6. Configure Alternatives
+if [ -f "$HOME/.config/scripts/setup_alternatives.sh" ]; then
+    bash "$HOME/.config/scripts/setup_alternatives.sh"
 fi
 
 ansi_green "Bootstrap complete! You may need to reboot or restart your session."
