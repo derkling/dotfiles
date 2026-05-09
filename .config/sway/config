@@ -68,6 +68,7 @@ bindsym $mod+m exec pkill -SIGUSR1 waybar
 #
     # Start a terminal
     bindsym $mod+Return exec $term
+    bindsym $mod+Shift+Return exec env SKIP_TOOLBOX=1 $term
 
     # Kill focused window
     bindsym $mod+Shift+q kill

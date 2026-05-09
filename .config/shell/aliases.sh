@@ -12,8 +12,10 @@ alias glow='glow -s ~/.config/glow/tokyo_night.json -w80 -p'
 alias slabinfo="sudo cat /proc/slabinfo | sed 's/#//' | column -t"
 alias yy='yazi'
 
-# Host Shell Access
-# This allows bypassing the automatic toolbox entry in config.fish
+# Host Shell & Command Access
+# 'host' allows running a single command on the host (e.g., host rpm-ostree status)
+# 'host-shell' starts a host shell (best used from a host terminal)
+alias host='flatpak-spawn --host'
 alias host-shell='SKIP_TOOLBOX=1 fish'
 
 # Hostname-specific Aliases
