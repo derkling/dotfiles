@@ -14,10 +14,8 @@ alias yy='yazi'
 
 # Host Shell & Command Access
 # 'host' allows running a single command on the host (e.g., host rpm-ostree status)
-# 'host-shell' starts a host shell (best used from a host terminal)
 # 'bash-shell' starts a bash shell without transitioning to fish
 alias host='flatpak-spawn --host'
-alias host-shell='SKIP_TOOLBOX=1 fish'
 alias bash-shell='SKIP_FISH=1 bash'
 
 # Hostname-specific Aliases
