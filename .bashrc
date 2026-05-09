@@ -17,7 +17,7 @@ export PATH="$HOME/.cargo/bin:$PATH"
 # 3. Interactive shell selection
 # We only switch shells for interactive sessions to prevent breaking automated tools
 # (like roadwarrior, gcert, rsync, etc.) that expect a standard Bash environment.
-if [[ "$-" =~ i ]]; then
+if [[ "$-" =~ i ]] && [[ -z "$SKIP_FISH" ]]; then
   # We use 'command -v' and silent blocks to ensure no noise is produced during login,
   # which avoids "inappropriate ioctl" errors in tools like gcert.
   {
