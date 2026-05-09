@@ -12,6 +12,9 @@ alias glow='glow -s ~/.config/glow/tokyo_night.json -w80 -p'
 alias slabinfo="sudo cat /proc/slabinfo | sed 's/#//' | column -t"
 alias yy='yazi'
 
+# Host Shell Access
+# This allows bypassing the automatic toolbox entry in config.fish
+alias host-shell='SKIP_TOOLBOX=1 fish'
+
 # Hostname-specific Aliases
 [ -n "$DOTFILES_HOSTNAME" ] && [ -f "$HOME/.config/shell/aliases.$DOTFILES_HOSTNAME.sh" ] && . "$HOME/.config/shell/aliases.$DOTFILES_HOSTNAME.sh"
-

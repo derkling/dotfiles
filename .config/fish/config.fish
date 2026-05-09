@@ -16,11 +16,12 @@ if status is-interactive
         set -l default_toolbox "fedora-toolbox-$os_version"
 
         # Only enter the toolbox if not in an SSH or serial session
-        if test -z "$SSH_TTY"
+        # and if the user hasn't explicitly requested a host shell.
+        if test -z "$SSH_TTY"; and test -z "$SKIP_TOOLBOX"
             # Use toolbox enter if the default toolbox exists
             if toolbox list --containers | grep -q "$default_toolbox"
-                # Enter the toolbox (without exec, to allow returning to host)
-                toolbox enter "$default_toolbox"
+                # Enter the toolbox
+                exec toolbox enter "$default_toolbox"
             end
         end
 
