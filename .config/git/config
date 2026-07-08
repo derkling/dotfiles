@@ -61,7 +61,6 @@
   ui = auto
 
 [core]
-  excludesfile = ~/.gitignore
   pager = less -FRSX
   commitGraph = true
 
