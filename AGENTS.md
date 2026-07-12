@@ -60,10 +60,20 @@ subsystems.**
       the service after modifying overrides.
     - **Inspection**: Use `systemctl --user cat <service>` to verify the merged
       configuration.
+    - **NAS Mounts**: If an automount fails repeatedly and hits the start limit
+      (`mount-start-limit-hit`), run `systemctl reset-failed` before restarting.
 - **Fish Shell**:
     - Place `bind` commands *after* `fish_vi_key_bindings` in `config.fish`.
     - Use `fish -c '<command>'` for non-interactive testing.
 - **Neovim**: `make -C ~/.config clean-nvim` is available for cache purging.
+- **Yazi File Manager**:
+    - **Naming**: Always use `[mgr]` in `yazi.toml` and `[[mgr.prepend_keymap]]`
+      in `keymap.toml`. Do not use `[manager]`/`[[manager.prepend_keymap]]`.
+    - **Placeholders**: Use `%h` for the hovered file path. Do not use `%f`.
+    - **Quoting**: Avoid backslash-escaped double quotes (`\"`) inside `shell`
+      commands in `keymap.toml`. Wrap the shell script in single quotes `'...'`
+      inside the TOML double-quoted string:
+      `run = "shell '...' --block"`
 
 ## 6. Diagnostic Commands
 - `sanity-check`: Run the system health check tool.
