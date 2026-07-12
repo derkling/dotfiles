@@ -160,6 +160,27 @@ if [ "$IS_REMOTE" -eq 0 ]; then
         fi
     fi
 
+    # 10. NAS Mounts
+    for share in derkling Multimedia; do
+        UNIT="var-home-derkling-nas-${share}.automount"
+        IS_ACTIVE=0
+        if [ -f /run/.containerenv ] && command -v flatpak-spawn &>/dev/null; then
+            if flatpak-spawn --host systemctl is-active --quiet "$UNIT" 2>/dev/null; then
+                IS_ACTIVE=1
+            fi
+        else
+            if systemctl is-active --quiet "$UNIT" 2>/dev/null; then
+                IS_ACTIVE=1
+            fi
+        fi
+
+        if [ $IS_ACTIVE -eq 1 ]; then
+            log_ok "NAS: ${share} automount is active 🌐"
+        else
+            log_err "NAS: ${share} automount is NOT active 🛑"
+        fi
+    done
+
 fi
 
 # ==============================================================================
