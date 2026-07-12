@@ -1,8 +1,0 @@
-[Desktop Entry]
-Name=Host Terminal
-Comment=Open a terminal on the host system
-Exec=env SKIP_TOOLBOX=1 alacritty
-Icon=Alacritty
-Terminal=false
-Type=Application
-Categories=System;TerminalEmulator;
