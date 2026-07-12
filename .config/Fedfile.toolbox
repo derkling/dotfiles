@@ -25,7 +25,11 @@ zathura-pdf-poppler # PDF backend for Zathura
 
 # Support Tools
 chafa    # Terminal graphics for image previews
+ffmpeg-free # Video/Audio info and thumbnails
+ffmpegthumbnailer # Video thumbnail generator
 golang   # Go programming language compiler
 rust     # Rust programming language
 cargo    # Rust package manager
-poppler-utils # PDF rendering for Yazi previews
+mediainfo # General media info
+perl-Image-ExifTool # EXIF data for images
+poppler-utils # PDF rendering and info for Yazi previews

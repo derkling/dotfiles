@@ -24,6 +24,11 @@ prepend_rules = [
 	{ mime = "text/*", use = "edit" },
 ]
 
+[plugin]
+fetchers = [
+	{ id = "multimedia-metadata", name = "*", run = "multimedia-metadata" },
+]
+
 [preview]
 tab_size        = 2
 max_width       = 600
@@ -32,3 +37,8 @@ image_filter    = "triangle"
 image_quality   = 75
 # Ensure pdftoppm is used for PDF
 # (Standard in modern Yazi if poppler-utils is installed)
+
+prepend_rules = [
+	{ mime = "{image,video}/*", run = "multimedia-metadata" },
+	{ mime = "application/pdf", run = "multimedia-metadata" },
+]
