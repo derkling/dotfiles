@@ -1,12 +1,11 @@
 # ~/.config/yazi/keymap.toml
 
-[[manager.prepend_keymap]]
+[[mgr.prepend_keymap]]
 on   = [ "M" ]
 run  = "plugin multimedia-metadata"
 desc = "Toggle multimedia preview mode (Details vs Preview)"
 
-[[manager.prepend_keymap]]
+[[mgr.prepend_keymap]]
 on   = [ "!" ]
-run  = 'shell "if [ -d \"%f\" ]; then cd \"%f\"; else cd \"\$(dirname \"%f\")\"; fi; \$SHELL\" --block'
+run  = "shell 'if [ -d \"%h\" ]; then cd \"%h\"; else cd \"$(dirname \"%h\")\"; fi; $SHELL' --block"
 desc = "Open shell in presently selected folder"
-
