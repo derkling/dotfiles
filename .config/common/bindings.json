@@ -1,0 +1,32 @@
+[
+  {
+    "keys": "f.f",
+    "name": "Fuzzy search and open file",
+    "nvim": "Telescope find_files",
+    "vscode": "workbench.action.quickOpen"
+  },
+  {
+    "keys": "s.d",
+    "name": "Go to Definition",
+    "nvim": "lua vim.lsp.buf.definition()",
+    "vscode": "editor.action.revealDefinition"
+  },
+  {
+    "keys": "s.i",
+    "name": "Go to Implementation",
+    "nvim": "Telescope lsp_implementations",
+    "vscode": "editor.action.revealImplementation"
+  },
+  {
+    "keys": "s.r",
+    "name": "Go to References",
+    "nvim": "Telescope lsp_references",
+    "vscode": "references-view.findReferences"
+  },
+  {
+    "keys": "t.r",
+    "name": "Toggle Rulers (72/80/100)",
+    "nvim": "lua ToggleRulers()",
+    "vscode": "toggleRulers.action"
+  }
+]

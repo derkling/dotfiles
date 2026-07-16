@@ -109,6 +109,33 @@ restore_extensions() {
     fi
 }
 
+sync_bindings() {
+    echo "Syncing keybindings from common config..."
+    local bindings_file="$HOME/.config/common/bindings.json"
+    if [ ! -f "$bindings_file" ]; then
+        echo "Warning: $bindings_file not found, skipping binding sync."
+        return 0
+    fi
+
+    # Transform to VSCode format
+    local transformed
+    transformed=$(jq 'map({keys: .keys, name: .name, type: "command", command: .vscode})' "$bindings_file")
+
+    # Update tracked general settings
+    if [ -f "$SETTINGS_GENERAL" ]; then
+        local tmp
+        tmp=$(mktemp)
+        jq --argjson bindings "$transformed" '.["vspacecode.bindingOverrides"] = $bindings' "$SETTINGS_GENERAL" > "$tmp" && mv "$tmp" "$SETTINGS_GENERAL"
+    fi
+
+    # Update live settings if they exist
+    if [ -f "$SETTINGS_LIVE" ]; then
+        local cleaned
+        cleaned=$(clean_jsonc "$SETTINGS_LIVE")
+        echo "$cleaned" | jq --argjson bindings "$transformed" '.["vspacecode.bindingOverrides"] = $bindings' > "$SETTINGS_LIVE"
+    fi
+}
+
 case "$1" in
     backup)
         backup_extensions
@@ -116,6 +143,7 @@ case "$1" in
         echo "Backup complete."
         ;;
     restore)
+        sync_bindings
         restore_settings
         restore_extensions
         echo "Restore complete."

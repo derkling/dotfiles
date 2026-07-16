@@ -96,19 +96,6 @@ require("lazy").setup({
       },
       { "<leader>?", "<cmd>Telescope keymaps<CR>", desc = "Search keybindings" },
       { "<leader>bb", "<cmd>Telescope buffers<CR>", desc = "Show all buffers" },
-      {
-        "<leader>ff",
-        function()
-          -- Use git_files if in a repo for better performance and root-awareness.
-          local root = vim.fs.find({ ".git" }, { upward = true })[1]
-          if root then
-            require("telescope.builtin").git_files({ cwd = vim.fs.dirname(root) })
-          else
-            require("telescope.builtin").find_files()
-          end
-        end,
-        desc = "Fuzzy search files"
-      },
       { "<leader>fr", "<cmd>Telescope oldfiles<CR>", desc = "Open recent" },
       { "<leader>hk", "<cmd>Telescope keymaps<CR>", desc = "Open global key bindings" },
       { "<leader>ji", "<cmd>Telescope lsp_document_symbols<CR>", desc = "Jump to symbol in buffer" },
@@ -302,9 +289,6 @@ require("lazy").setup({
 
         { "<leader>s", group = "+Search/Symbol" },
         { "<leader>sc", "<cmd>nohlsearch<CR>", desc = "Clear highlight" },
-        { "<leader>sd", function() vim.lsp.buf.definition() end, desc = "Go to definition" },
-        { "<leader>si", "<cmd>Telescope lsp_implementations<CR>", desc = "Go to implementation" },
-        { "<leader>sr", "<cmd>Telescope lsp_references<CR>", desc = "Go to references" },
 
         { "<leader>t", group = "+Toggles" },
         { "<leader>tm", "<cmd>Glow<CR>", desc = "Glow Preview (Markdown)" },
@@ -341,7 +325,32 @@ require("lazy").setup({
         { "<leader>z.o", "zo", desc = "Open: at a point" },
         { "<leader>z.r", "zR", desc = "Open: all" },
       }
-    }
+    },
+    config = function(_, opts)
+      local wk = require("which-key")
+      wk.setup(opts)
+
+      -- Dynamic Loading from bindings.json
+      local bindings_path = vim.fn.expand("~/.config/common/bindings.json")
+      if vim.fn.filereadable(bindings_path) == 1 then
+        local content = table.concat(vim.fn.readfile(bindings_path), "\n")
+        local ok, decoded = pcall(vim.fn.json_decode, content)
+        if ok and type(decoded) == "table" then
+          local dynamic_spec = {}
+          for _, mapping in ipairs(decoded) do
+            if mapping.keys and mapping.nvim then
+              local keys = "<leader>" .. mapping.keys:gsub("%.", "")
+              local cmd = mapping.nvim
+              if type(cmd) == "string" and not cmd:match("^<") then
+                cmd = "<cmd>" .. cmd .. "<CR>"
+              end
+              table.insert(dynamic_spec, { keys, cmd, desc = mapping.name })
+            end
+          end
+          wk.add(dynamic_spec)
+        end
+      end
+    end,
   },
 
 })
@@ -472,6 +481,16 @@ function _G.ToggleSpell()
   end
 end
 vim.keymap.set("n", "<F7>", "<cmd>lua _G.ToggleSpell()<CR>", { silent = true, desc = "Toggle spell checking language" })
+
+function _G.ToggleRulers()
+  if vim.wo.colorcolumn == "" then
+    vim.wo.colorcolumn = "72,80,100"
+    print("Rulers: ON (72, 80, 100)")
+  else
+    vim.wo.colorcolumn = ""
+    print("Rulers: OFF")
+  end
+end
 
 -- Set global dictionary files safely
 local spellfile_en = vim.fn.expand("~/dotfiles/vim/spell_en.utf-8.add")
