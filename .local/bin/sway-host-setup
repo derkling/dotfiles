@@ -36,6 +36,9 @@ mkdir -p "$(dirname "$TEMP_CONFIG_FILE")"
 # Use the "wdisplays" GUI to find out the cooors for different monitors.
 
 swaymsg 'input "type:keyboard" xkb_layout "us,gb,it"'
+swaymsg 'input "type:touchpad" tap enabled'
+swaymsg 'input "type:touchpad" tap_button_map lrm'
+swaymsg 'input "type:touchpad" natural_scroll disabled'
 
 case $hostname in
     "darkstar" | "darkstar25")
