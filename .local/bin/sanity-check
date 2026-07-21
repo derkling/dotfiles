@@ -33,8 +33,12 @@ echo -e "${BLUE}--- 🛡️  System Sanity Check ($( [ $IS_REMOTE -eq 1 ] && ech
 # 1. Network Check
 HAS_INTERNET=0
 if ip route | grep -q 'default'; then
-    log_ok "Network: Internet connection available 🌐"
-    HAS_INTERNET=1
+    if timeout 3s getent ahosts google.com &>/dev/null; then
+        log_ok "Network: Internet & DNS available 🌐"
+        HAS_INTERNET=1
+    else
+        log_err "Network: Default route present, but DNS resolution failing 🔌"
+    fi
 else
     log_err "Network: No default route found (Offline?) 🔌"
 fi

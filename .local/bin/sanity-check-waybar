@@ -23,7 +23,11 @@ systemctl --user is-active --quiet mako || MAKO_OK=0
 
 # 3. Network Check
 NET_OK=1
-ip route | grep -q 'default' || NET_OK=0
+if ip route | grep -q 'default'; then
+    timeout 3s getent ahosts google.com &>/dev/null || NET_OK=0
+else
+    NET_OK=0
+fi
 
 # 4. Systemd Failed Units
 SYS_OK=1
@@ -60,7 +64,7 @@ else
     TOOLTIP="Issues detected:\n"
     [ $AUDIO_OK -eq 0 ] && TOOLTIP="${TOOLTIP}- Audio Muted/Missing\n"
     [ $MAKO_OK -eq 0 ] && TOOLTIP="${TOOLTIP}- Mako Inactive\n"
-    [ $NET_OK -eq 0 ] && TOOLTIP="${TOOLTIP}- Offline\n"
+    [ $NET_OK -eq 0 ] && TOOLTIP="${TOOLTIP}- Network/DNS Failing\n"
     [ $SYS_OK -eq 0 ] && TOOLTIP="${TOOLTIP}- Failed Systemd Units\n"
     [ $DOT_OK -eq 0 ] && TOOLTIP="${TOOLTIP}- Dotfiles Dirty\n"
     [ $CERT_OK -eq 0 ] && TOOLTIP="${TOOLTIP}- Google Certs Expired\n"
