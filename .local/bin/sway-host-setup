@@ -39,6 +39,7 @@ swaymsg 'input "type:keyboard" xkb_layout "us,gb,it"'
 swaymsg 'input "type:touchpad" tap enabled'
 swaymsg 'input "type:touchpad" tap_button_map lrm'
 swaymsg 'input "type:touchpad" natural_scroll disabled'
+swaymsg 'input "type:touchpad" drag_lock disabled'
 
 case $hostname in
     "darkstar" | "darkstar25")
@@ -49,6 +50,7 @@ case $hostname in
         swaymsg 'input "1739:30381:DLL0665:01_06CB:76AD_Touchpad" tap enabled'
         swaymsg 'input "1739:30381:DLL0665:01_06CB:76AD_Touchpad" tap_button_map lrm'
         swaymsg 'input "1739:30381:DLL0665:01_06CB:76AD_Touchpad" natural_scroll disabled'
+        swaymsg 'input "1739:30381:DLL0665:01_06CB:76AD_Touchpad" drag_lock disabled'
 
 	# Wallpaper
         swaymsg 'output "*" bg "~/Pictures/Wallpapers/current" fill'
@@ -65,6 +67,7 @@ case $hostname in
         swaymsg 'input "1739:52841:SYNA8013:00_06CB:CE69_Touchpad" tap enabled'
         swaymsg 'input "1739:52841:SYNA8013:00_06CB:CE69_Touchpad" tap_button_map lrm'
         swaymsg 'input "1739:52841:SYNA8013:00_06CB:CE69_Touchpad" natural_scroll disabled'
+        swaymsg 'input "1739:52841:SYNA8013:00_06CB:CE69_Touchpad" drag_lock disabled'
 
 	# Wallpaper
         swaymsg 'output "*" bg "~/Pictures/Wallpapers/current" fill'
