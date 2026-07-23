@@ -24,6 +24,9 @@ description: >-
   - **Format**: Use the `[Work:Subject] Title` format for the first line.
   - **Privacy**: These commits MUST NOT be pushed to public remotes (e.g.,
     GitHub). The `config` alias enforces this.
+- **Architectural Rationale**: When committing changes to shell path
+  configurations, explicitly detail in the changelog why specific shell files
+  were modified (e.g. Fish list semantics vs POSIX string exports).
 
 ## 3. Diagnostic Commands
 - `sanity-check`: Run the system health check tool.
