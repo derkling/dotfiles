@@ -49,6 +49,7 @@ if test -f "$HOME/.dotfiles_profile"
 end
 fish_add_path /google/data/rw/users/de/derkling/tools
 fish_add_path $HOME/.npm-global/bin
+fish_add_path $HOME/.cargo/bin
 
 # Load the shared "Single Source of Truth" configuration.
 load_posix_vars $HOME/.config/shell/vars.sh

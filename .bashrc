@@ -11,8 +11,7 @@
 
 # 2. Add local bin to path (for standalone scripts)
 # Standalone scripts in ~/.local/bin provide the "single source of truth" for complex logic.
-export PATH="$HOME/.local/bin:/google/data/rw/users/de/derkling/tools:$HOME/.npm-global/bin:$PATH"
-export PATH="$HOME/.cargo/bin:$PATH"
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/google/data/rw/users/de/derkling/tools:$HOME/.npm-global/bin:$PATH"
 
 # 3. Interactive shell selection
 # We only switch shells for interactive sessions to prevent breaking automated tools

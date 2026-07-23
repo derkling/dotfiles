@@ -6,7 +6,6 @@
 [[ -f ~/.config/shell/aliases.sh ]] && source ~/.config/shell/aliases.sh
 
 # Ensure local bin is in path
-export PATH="$HOME/.local/bin:$PATH"
-export PATH="$HOME/.cargo/bin:$PATH"
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 
 # All zsh-specific non-stateful aliases have been moved to shared files.
