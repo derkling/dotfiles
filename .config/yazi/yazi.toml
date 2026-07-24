@@ -38,7 +38,7 @@ prepend_fetchers = [
 
 [preview]
 tab_size      = 2
-max_width     = 600
-max_height    = 900
-image_filter  = "triangle"
-image_quality = 75
+max_width     = 1920
+max_height    = 1080
+image_filter  = "lanczos3"
+image_quality = 90
