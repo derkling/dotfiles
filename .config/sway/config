@@ -304,8 +304,8 @@ exec --no-startup-id start_conky_maia
 exec --no-startup-id dex -ae sway
 
 # Take screenshot
-bindsym Print exec --no-startup-id grimshot --notify save area "~/Pictures/screenshot-$(date +%F_%T).png"
-bindsym $mod+Print --release exec --no-startup-id grimshot --notify save screen "~/Pictures/screenshot-$(date +%F_%T).png"
+bindsym Print exec --no-startup-id grimshot --notify save area "$HOME/Pictures/screenshot-$(date +%F_%T).png"
+bindsym $mod+Print --release exec --no-startup-id grimshot --notify save screen "$HOME/Pictures/screenshot-$(date +%F_%T).png"
 bindsym $mod+Shift+Print --release exec --no-startup-id grimshot --notify save window
 
 
