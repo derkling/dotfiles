@@ -32,8 +32,8 @@ rules = [
 ]
 
 [plugin]
-fetchers = [
-	{ id = "multimedia-metadata", name = "*", run = "multimedia-metadata" },
+prepend_fetchers = [
+	{ id = "multimedia-metadata", name = "*.{pdf,mp3,mp4,mkv,avi,mov,webm,jpg,jpeg,png}", run = "multimedia-metadata" },
 ]
 
 [preview]
