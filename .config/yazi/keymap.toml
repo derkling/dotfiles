@@ -7,5 +7,15 @@ desc = "Toggle multimedia preview mode (Details vs Preview)"
 
 [[mgr.prepend_keymap]]
 on   = [ "!" ]
-run  = "shell 'if [ -d \"%h\" ]; then cd \"%h\"; else cd \"$(dirname \"%h\")\"; fi; $SHELL' --block"
-desc = "Open shell in presently selected folder"
+run  = "shell '$SHELL' --block"
+desc = "Open shell in current directory"
+
+[[mgr.prepend_keymap]]
+on   = [ "S" ]
+run  = "shell '$SHELL' --block"
+desc = "Open shell in current directory"
+
+[[mgr.prepend_keymap]]
+on   = [ "z", "h" ]
+run  = "hidden toggle"
+desc = "Toggle hidden files"
