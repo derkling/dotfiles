@@ -12,6 +12,12 @@
     "vscode": "editor.action.revealDefinition"
   },
   {
+    "keys": "s.g",
+    "name": "Search string in project",
+    "nvim": "Telescope live_grep",
+    "vscode": "workbench.action.findInFiles"
+  },
+  {
     "keys": "s.i",
     "name": "Go to Implementation",
     "nvim": "Telescope lsp_implementations",

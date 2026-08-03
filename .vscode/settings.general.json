@@ -182,6 +182,12 @@
       "command": "editor.action.revealDefinition"
     },
     {
+      "keys": "s.g",
+      "name": "Search string in project",
+      "type": "command",
+      "command": "workbench.action.findInFiles"
+    },
+    {
       "keys": "s.i",
       "name": "Go to Implementation",
       "type": "command",
