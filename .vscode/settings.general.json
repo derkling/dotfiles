@@ -200,6 +200,12 @@
       "command": "references-view.findReferences"
     },
     {
+      "keys": "s.s",
+      "name": "Search symbol in project",
+      "type": "command",
+      "command": "workbench.action.showAllSymbols"
+    },
+    {
       "keys": "t.r",
       "name": "Toggle Rulers (72/80/100)",
       "type": "command",

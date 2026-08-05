@@ -30,6 +30,12 @@
     "vscode": "references-view.findReferences"
   },
   {
+    "keys": "s.s",
+    "name": "Search symbol in project",
+    "nvim": "Telescope lsp_workspace_symbols",
+    "vscode": "workbench.action.showAllSymbols"
+  },
+  {
     "keys": "t.r",
     "name": "Toggle Rulers (72/80/100)",
     "nvim": "lua ToggleRulers()",
