@@ -11,7 +11,7 @@ function load_posix_vars
     end
     # Use bash to evaluate the file and its logic (layered files, cat, etc).
     # We filter out some internal Bash variables.
-    for line in (env -i HOME="$HOME" bash --norc --noprofile -c "source $file; export -p" 2>/dev/null)
+    for line in (env -i HOME="$HOME" PATH="$PATH" bash --norc --noprofile -c "source $file; export -p" 2>/dev/null)
         # Bash output: declare -x KEY="VALUE"
         set -l kv (string replace "declare -x " "" "$line" | string split -m 1 '=')
         set -l key $kv[1]

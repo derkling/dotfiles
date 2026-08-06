@@ -10,7 +10,15 @@ cd $GTD_FOLDER
 [[ $GIT_UPDATE == 0 ]] || git pull
 
 # Edit the tasks file
-vim mytasks.taskpaper
+EDITOR_CMD="${EDITOR:-}"
+if [ -z "$EDITOR_CMD" ]; then
+    if command -v nvim &>/dev/null; then
+        EDITOR_CMD="nvim"
+    else
+        EDITOR_CMD="vim"
+    fi
+fi
+"$EDITOR_CMD" mytasks.taskpaper
 
 [[ $GIT_UPDATE == 1 ]] || exit 0
 

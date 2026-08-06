@@ -27,11 +27,20 @@ if [[ "$FILE" =~ \.(md|markdown)$ ]]; then
         ${BROWSER:-google-chrome} "$FILE" &>/dev/null &
     fi
 else
-    # Fallback to editor, defaulting to vim if EDITOR is not set.
+    # Fallback to editor, defaulting to nvim if installed, else vim.
+    EDITOR_CMD="${EDITOR:-}"
+    if [ -z "$EDITOR_CMD" ]; then
+        if command -v nvim &>/dev/null; then
+            EDITOR_CMD="nvim"
+        else
+            EDITOR_CMD="vim"
+        fi
+    fi
+
     # Use +LINE if LINE is provided and greater than 0.
     if [ -n "$LINE" ] && [ "$LINE" -gt 0 ] 2>/dev/null; then
-        ${EDITOR:-vim} +"$LINE" "$FILE"
+        "$EDITOR_CMD" +"$LINE" "$FILE"
     else
-        ${EDITOR:-vim} "$FILE"
+        "$EDITOR_CMD" "$FILE"
     fi
 fi

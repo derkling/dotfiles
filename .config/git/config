@@ -74,7 +74,7 @@
   #   export TIG_EDITOR=~/bin/cim
   #
   #editor = emacsclient -t
-  editor = vim
+  #editor = vim
   #editor = code -r --wait
   #editor = ~/bin/tig_editor
 
@@ -190,3 +190,5 @@
 # vim: autoindent tabstop=4 shiftwidth=4 expandtab softtabstop=4 filetype=gitconfig
 [safe]
 	directory = ~/Code/linux-worktrees/ramdisk
+[push]
+	negotiate = true

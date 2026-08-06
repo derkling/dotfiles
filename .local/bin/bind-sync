@@ -1,0 +1,30 @@
+#!/bin/bash
+# ~/.local/bin/bind-sync
+# Script to edit common keybindings and sync them to VS Code
+
+BINDINGS_FILE="$HOME/.config/common/bindings.json"
+if [ -z "${EDITOR:-}" ]; then
+    if command -v nvim &>/dev/null; then
+        EDITOR="nvim"
+    else
+        EDITOR="vim"
+    fi
+fi
+
+# Open the bindings file in the user's editor
+"$EDITOR" "$BINDINGS_FILE"
+
+# Validate JSON before applying
+if jq . "$BINDINGS_FILE" >/dev/null 2>&1; then
+    # Apply changes to VS Code
+    if command -v vscode-sync >/dev/null 2>&1; then
+        vscode-sync restore
+    else
+        # Fallback if not in PATH
+        ~/.local/bin/vscode-sync restore
+    fi
+    echo "Bindings synchronized successfully."
+else
+    echo "Error: Invalid JSON in $BINDINGS_FILE. Sync aborted."
+    exit 1
+fi

@@ -14,8 +14,16 @@
 #   $ e /usr/local
 #   # => opens the specified directory in your editor
 
+if [ -z "${EDITOR:-}" ]; then
+  if command -v nvim >/dev/null 2>&1; then
+    EDITOR="nvim"
+  else
+    EDITOR="vim"
+  fi
+fi
+
 if [ "$1" = "" ] ; then
-  exec $EDITOR .
+  exec "$EDITOR" .
 else
-  exec $EDITOR "$1"
+  exec "$EDITOR" "$1"
 fi
