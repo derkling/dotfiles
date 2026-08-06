@@ -79,6 +79,7 @@ require("lazy").setup({
       "nvim-lua/plenary.nvim",
       { 'nvim-telescope/telescope-fzf-native.nvim', build = 'make' },
     },
+    cmd = "Telescope",
     -- We define ALL telescope-related keys here so lazy.nvim knows when to load it.
     keys = {
       { "<leader><space>", "<cmd>Telescope commands<CR>", desc = "Commands" },
@@ -96,6 +97,7 @@ require("lazy").setup({
       },
       { "<leader>?", "<cmd>Telescope keymaps<CR>", desc = "Search keybindings" },
       { "<leader>bb", "<cmd>Telescope buffers<CR>", desc = "Show all buffers" },
+      { "<leader>ff", "<cmd>Telescope find_files<CR>", desc = "Find file" },
       { "<leader>fr", "<cmd>Telescope oldfiles<CR>", desc = "Open recent" },
       { "<leader>hk", "<cmd>Telescope keymaps<CR>", desc = "Open global key bindings" },
       { "<leader>ji", "<cmd>Telescope lsp_document_symbols<CR>", desc = "Jump to symbol in buffer" },
@@ -103,6 +105,9 @@ require("lazy").setup({
       { "<leader>pf", "<cmd>Telescope find_files<CR>", desc = "Find file in project" },
       { "<leader>rb", "<cmd>Telescope oldfiles<CR>", desc = "Recent buffers" },
       { "<leader>rs", "<cmd>Telescope live_grep<CR>", desc = "Search in project" },
+      { "<leader>sg", "<cmd>Telescope live_grep<CR>", desc = "Search in project" },
+      { "<leader>si", "<cmd>Telescope lsp_implementations<CR>", desc = "Jump to implementation" },
+      { "<leader>sr", "<cmd>Telescope lsp_references<CR>", desc = "Jump to references" },
       { "<leader>sj", "<cmd>Telescope lsp_document_symbols<CR>", desc = "Jump to symbol in buffer" },
       {
         "<leader>sp",
@@ -256,7 +261,9 @@ require("lazy").setup({
         { "<leader>el", "<cmd>Telescope diagnostics<CR>", desc = "List errors" },
 
         { "<leader>f", group = "+File" },
+        { "<leader>ff", "<cmd>Telescope find_files<CR>", desc = "Find file" },
         { "<leader>fn", "<cmd>enew<CR>", desc = "New file" },
+        { "<leader>fr", "<cmd>Telescope oldfiles<CR>", desc = "Recent files" },
         { "<leader>fs", "<cmd>w<CR>", desc = "Save file" },
         { "<leader>ft", "<cmd>Lexplore<CR>", desc = "Toggle tree/explorer view" },
         { "<leader>fS", "<cmd>wa<CR>", desc = "Save all files" },
