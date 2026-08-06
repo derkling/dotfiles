@@ -199,10 +199,10 @@ mode "resize" {
     # right will grow the containers width
     # up will shrink the containers height
     # down will grow the containers height
-    bindsym Left resize shrink width 50px
-    bindsym Down resize grow height 50px
-    bindsym Up resize shrink height 50px
-    bindsym Right resize grow width 50px
+    bindsym Left resize shrink width 17 ppt
+    bindsym Down resize grow height 17 ppt
+    bindsym Up resize shrink height 17 ppt
+    bindsym Right resize grow width 17 ppt
 
     # Return to default mode
     bindsym Return mode "default"
