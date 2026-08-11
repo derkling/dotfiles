@@ -169,7 +169,10 @@ require("lazy").setup({
     end,
   },
 
-  -- 4. LSP Support
+  -- 4. Git Integration (Fugitive)
+  { "tpope/vim-fugitive" },
+
+  -- 5. LSP Support
   {
     "neovim/nvim-lspconfig",
     dependencies = {
@@ -221,7 +224,7 @@ require("lazy").setup({
     end,
   },
 
-  -- 5. Which-Key (The famous Spacemacs popup menu)
+  -- 6. Which-Key (The famous Spacemacs popup menu)
   {
     "folke/which-key.nvim",
     event = "VeryLazy",
