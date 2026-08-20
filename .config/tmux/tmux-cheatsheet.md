@@ -55,7 +55,7 @@ tmux kill-server && rm -rf /tmp/tmux-*
 Enable plugins
 
 ```shell
-git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
+git clone https://github.com/tmux-plugins/tpm ~/.config/tmux/plugins/tpm
 ```
 
 ## Essential Shortcuts
@@ -75,6 +75,51 @@ git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
 - Detach: `Prefix + d`
 - Restore session: `Prefix + CTRL + r`
 - Install plugins: `Prefix + I`
+
+## Session Persistence (Save & Restore)
+
+Tmux sessions are ephemeral by default and terminate if the server is killed
+or the host restarts. Session state persistence is provided by `tmux-resurrect`
+and `tmux-continuum` managed via TPM (Tmux Plugin Manager).
+
+### Plugin Activation
+
+1. Ensure TPM is installed in `~/.config/tmux/plugins/tpm`:
+
+```shell
+git clone https://github.com/tmux-plugins/tpm ~/.config/tmux/plugins/tpm
+```
+
+2. Inside any active Tmux session, fetch and activate plugins:
+
+```text
+Prefix + I   (Ctrl+a, followed by Shift+i)
+```
+
+This clones and activates all plugins declared in `tmux.conf`.
+
+### How tmux-resurrect Works
+
+- Manual save: Press `Prefix + Ctrl+s`. Serializes session names, window
+  order, pane split geometry, pane scrollback history, working directories,
+  and running programs (e.g. Neovim) into `~/.local/share/tmux/resurrect/`.
+- Manual restore: Press `Prefix + Ctrl+r`. Recreates sessions, windows,
+  splits, restores working directories, and relaunches configured programs.
+
+### How tmux-continuum Works
+
+- Continuous background saving: Automatically triggers a save every 15 minutes
+  without interrupting your workflow.
+- Automatic restore on startup: If `@continuum-restore 'on'` is enabled in
+  `tmux.conf`, starting Tmux automatically restores the last saved state.
+
+### Preserved State
+
+- Preserved: Sessions, window names/order, pane split layouts, active pane
+  focus, working directories (`$PWD`), pane scrollback contents, and standard
+  text editors/tools (Neovim, Vim, htop, less, man).
+- Not preserved: In-memory runtime state of arbitrary transient shell
+  processes (fresh shells restart in the saved directory).
 
 ## Useful Snippets
 
