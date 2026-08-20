@@ -61,12 +61,14 @@ git clone https://github.com/tmux-plugins/tpm ~/.config/tmux/plugins/tpm
 ## Essential Shortcuts
 
 - Prefix: `CTRL + a`
+- Navigate splits / panes: `Prefix + Arrows` or `CTRL + h/j/k/l`
+- Resize splits / panes: `Prefix + h/j/k/l`
 - Create new tmux window: `Prefix + c`
 - Navigate to window: `Alt + 1..9` or `Prefix + 1..9`
-- Cycle windows: `Alt + Left/Right` or `Prefix + Left/Right` (or `Prefix + n/p`)
+- Cycle windows: `Alt + Left/Right` (or `Prefix + n/p`)
 - Toggle last window: `Alt + Tab` or `Prefix + Tab`
 - Swap/Move window: `Alt + Shift + Left/Right` or `Prefix + Shift + Left/Right`
-- Cycle sessions: `Alt + Up/Down` or `Prefix + Up/Down`
+- Cycle sessions: `Alt + Up/Down` (or `Prefix + (/ )`)
 - Toggle last session: `Alt + o` or `Prefix + L`
 - Explore sessions / windows: `Alt + s` or `Prefix + s` or `Prefix + w`
 - Rename window: `Prefix + ,`
