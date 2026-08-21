@@ -20,12 +20,15 @@ open = [
 zathura = [
 	{ run = 'zathura "$1"', orphan = true, desc = "Open with Zathura" },
 ]
+geeqie = [
+	{ run = 'command -v geeqie >/dev/null && geeqie "$1"', orphan = true, desc = "Open with Geeqie" },
+]
 
 [open]
 rules = [
 	{ name = "*.pdf", use = [ "zathura", "open" ] },
 	{ mime = "text/*", use = [ "edit", "open" ] },
-	{ mime = "image/*", use = [ "open" ] },
+	{ mime = "image/*", use = [ "geeqie", "open" ] },
 	{ mime = "video/*", use = [ "open" ] },
 	{ mime = "audio/*", use = [ "open" ] },
 	{ mime = "*", use = [ "open", "edit" ] },
