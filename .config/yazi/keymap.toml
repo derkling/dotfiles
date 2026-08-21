@@ -6,6 +6,11 @@ run  = "shell 'test -d \"$1\" && cd \"$1\" && exec ${SHELL:-bash}' --block"
 desc = "Open shell inside hovered directory"
 
 [[mgr.prepend_keymap]]
+on   = [ "U" ]
+run  = '''shell 'case "$1" in *.tar|*.tar.gz|*.tgz|*.tar.bz2|*.tbz2|*.tar.xz|*.txz|*.tar.zst) tar -xvf "$1" ;; *.zip) unzip "$1" || 7z x "$1" ;; *.7z|*.rar|*.cab|*.arj|*.iso) 7z x "$1" || 7za x "$1" ;; *) 7z x "$1" || 7za x "$1" || tar -xvf "$1" ;; esac' --block --confirm'''
+desc = "Uncompress archive in current directory"
+
+[[mgr.prepend_keymap]]
 on   = [ "M" ]
 run  = "plugin multimedia-metadata"
 desc = "Toggle multimedia preview mode (Details vs Preview)"
