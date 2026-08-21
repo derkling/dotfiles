@@ -1,6 +1,11 @@
 # ~/.config/yazi/keymap.toml
 
 [[mgr.prepend_keymap]]
+on   = [ "<C-Enter>" ]
+run  = "shell 'test -d \"$1\" && cd \"$1\" && exec ${SHELL:-bash}' --block"
+desc = "Open shell inside hovered directory"
+
+[[mgr.prepend_keymap]]
 on   = [ "M" ]
 run  = "plugin multimedia-metadata"
 desc = "Toggle multimedia preview mode (Details vs Preview)"
