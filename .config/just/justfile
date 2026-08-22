@@ -1,0 +1,80 @@
+# Global Justfile (~/.config/just/justfile)
+set unstable
+
+# List available commands
+default:
+    @just --list --justfile {{justfile()}}
+
+# Flags used by sync:
+#   -a               : Archive mode (recursive copy, preserves symlinks/file types).
+#   -z               : Compress file data during transfer for faster network sync.
+#   --no-perms       : Skip setting POSIX permissions (chmod) to avoid errors on ZFS/NFSv4 ACLs.
+#   --no-owner       : Skip setting user ownership (chown) for network target compatibility.
+#   --no-group       : Skip setting group ownership (chgrp).
+#   --omit-dir-times : Skip updating directory modification timestamps (prevents dataset root errors).
+#   --info=progress2 : Display a single overall progress bar instead of per-file logs.
+#   --move           : Optional flag to delete local source files after successful copy.
+#
+# Sync content from a source folder to a remote folder (ZFS/TrueNAS compatible)
+[group('backup')]
+[arg('move', long, value='--remove-source-files')]
+sync dest src='.' move='':
+    rsync -az --no-perms --no-owner --no-group --omit-dir-times --info=progress2 {{move}} "{{src}}/" "{{dest}}/"
+
+# Clean up package manager caches and temporary files to free disk space
+[group('system')]
+cleanup:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    echo "==> Identifying OS..."
+    if [ -f /etc/os-release ]; then
+        . /etc/os-release
+        OS_ID="${ID:-}"
+        OS_LIKE="${ID_LIKE:-}"
+    else
+        OS_ID=""
+        OS_LIKE=""
+    fi
+
+    if [[ "$OS_ID" == "debian" || "$OS_ID" == "ubuntu" || "$OS_LIKE" =~ "debian" ]] || command -v apt-get >/dev/null 2>&1; then
+        echo "==> Cleaning Debian/APT system..."
+        sudo apt-get autoremove -y
+        sudo apt-get clean
+    elif [[ "$OS_ID" == "fedora" || "$OS_ID" == "rhel" || "$OS_LIKE" =~ "fedora" ]] || command -v dnf >/dev/null 2>&1; then
+        echo "==> Cleaning Fedora/DNF system..."
+        sudo dnf autoremove -y || true
+        sudo dnf clean all
+    else
+        echo "--> Unknown OS type, falling back to command detection..."
+        if command -v dnf >/dev/null 2>&1; then
+            sudo dnf clean all
+        elif command -v apt-get >/dev/null 2>&1; then
+            sudo apt-get clean
+        fi
+    fi
+
+    if command -v flatpak >/dev/null 2>&1; then
+        echo "==> Cleaning unused Flatpak runtimes..."
+        flatpak uninstall --unused -y 2>/dev/null || true
+    fi
+
+    echo "==> Cleaning temporary files..."
+    sudo rm -rf /tmp/* /var/tmp/* 2>/dev/null || true
+
+    echo "==> Cleanup complete!"
+
+# Report status of disks and partitions with size, used, and available space
+[group('system')]
+status:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    echo "==================== Disks & Partitions ===================="
+    if command -v lsblk >/dev/null 2>&1; then
+        lsblk -e 7 -o NAME,FSTYPE,SIZE,FSAVAIL,FSUSED,FSUSE%,MOUNTPOINT
+    fi
+
+    echo ""
+    echo "==================== Mounted Filesystems ===================="
+    df -h -T -x tmpfs -x devtmpfs -x efivarfs -x overlay -x composefs 2>/dev/null || df -h
