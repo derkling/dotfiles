@@ -26,7 +26,7 @@ geeqie = [
 
 [open]
 rules = [
-	{ name = "*.pdf", use = [ "zathura", "open" ] },
+	{ url = "*.pdf", use = [ "zathura", "open" ] },
 	{ mime = "text/*", use = [ "edit", "open" ] },
 	{ mime = "image/*", use = [ "geeqie", "open" ] },
 	{ mime = "video/*", use = [ "open" ] },
@@ -35,8 +35,11 @@ rules = [
 ]
 
 [plugin]
-prepend_fetchers = [
-	{ id = "multimedia-metadata", name = "*.{pdf,mp3,mp4,mkv,avi,mov,webm,jpg,jpeg,png}", run = "multimedia-metadata" },
+prepend_previewers = [
+	{ mime = "image/*", run = "multimedia-metadata" },
+	{ mime = "video/*", run = "multimedia-metadata" },
+	{ mime = "audio/*", run = "multimedia-metadata" },
+	{ mime = "application/pdf", run = "multimedia-metadata" },
 ]
 
 [preview]
