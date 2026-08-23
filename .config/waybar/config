@@ -23,7 +23,7 @@
     ],
     "modules-right": [
         // --- Group 4: Context & Utilities ---
-        "sway/language",
+        "custom/language",
         "battery",
 
         // --- Group 1: System Health ---
@@ -178,10 +178,12 @@
         }
     },
 
-    "sway/language": {
-        "format": "{flag} {short}",
-        "on-click": "swaymsg input type:keyboard xkb_switch_layout next",
-        "tooltip": false
+    "custom/language": {
+        "exec": "$HOME/.local/bin/waybar-keyboard",
+        "return-type": "json",
+        "format": "{}",
+        "on-click": "swaymsg input 'type:keyboard' xkb_switch_layout next",
+        "tooltip": true
     },
 
     "clock": {

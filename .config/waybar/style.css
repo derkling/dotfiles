@@ -31,7 +31,7 @@ window#waybar {
     background-color: #ff5555;
 }
 
-#mode, #clock, #battery, #cpu, #memory, #disk, #temperature, #backlight, #network, #pulseaudio, #custom-media, #tray, #idle_inhibitor, #custom-sanity, #language {
+#mode, #clock, #battery, #cpu, #memory, #disk, #temperature, #backlight, #network, #pulseaudio, #custom-media, #tray, #idle_inhibitor, #custom-sanity, #language, #custom-language {
     padding: 0 4px;
     color: #f8f8f2;
 }

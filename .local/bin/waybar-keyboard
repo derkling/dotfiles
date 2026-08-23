@@ -1,0 +1,24 @@
+#!/bin/bash
+
+get_layout() {
+    local layout
+    layout=$(swaymsg -t get_inputs --raw 2>/dev/null | jq -r '.[] | select(.type=="keyboard" and .xkb_active_layout_name != null and .xkb_active_layout_name != "") | .xkb_active_layout_name' | head -n 1)
+
+    local short="us"
+    case "$layout" in
+        *"US"*) short="us" ;;
+        *"UK"*) short="gb" ;;
+        *"Italian"*) short="it" ;;
+        *) short=$(echo "$layout" | cut -c1-2 | tr '[:upper:]' '[:lower:]') ;;
+    esac
+
+    echo "{\"text\": \" ${short}\", \"tooltip\": \"${layout:-English (US)}\", \"class\": \"${short}\"}"
+}
+
+# Output initial state
+get_layout
+
+# Subscribe to Sway input change events for instant reactive updates
+swaymsg -t subscribe -m '["input"]' 2>/dev/null | while read -r _; do
+    get_layout
+done
