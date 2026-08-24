@@ -35,6 +35,7 @@ rules = [
 ]
 
 [plugin]
+preloaders = []
 prepend_previewers = [
 	{ mime = "image/*", run = "multimedia-metadata" },
 	{ mime = "video/*", run = "multimedia-metadata" },
