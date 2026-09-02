@@ -142,6 +142,16 @@ require("lazy").setup({
 
       require("telescope").setup({
         defaults = {
+          layout_strategy = "vertical",
+          layout_config = {
+            vertical = {
+              width = { padding = 0 },
+              height = 0.50,
+              preview_height = 0.60,
+              mirror = false,
+              anchor = "S",
+            },
+          },
           find_command = find_command,
           vimgrep_arguments = {
             "rg",
