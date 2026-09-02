@@ -14,7 +14,7 @@
   {
     "keys": "s.g",
     "name": "Search string in project",
-    "nvim": "Telescope live_grep",
+    "nvim": "lua require('telescope.builtin').live_grep({ default_text = vim.fn.expand('<cword>') })",
     "vscode": "workbench.action.findInFiles"
   },
   {

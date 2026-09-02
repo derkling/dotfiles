@@ -105,7 +105,15 @@ require("lazy").setup({
       { "<leader>pf", "<cmd>Telescope find_files<CR>", desc = "Find file in project" },
       { "<leader>rb", "<cmd>Telescope oldfiles<CR>", desc = "Recent buffers" },
       { "<leader>rs", "<cmd>Telescope live_grep<CR>", desc = "Search in project" },
-      { "<leader>sg", "<cmd>Telescope live_grep<CR>", desc = "Search in project" },
+      {
+        "<leader>sg",
+        function()
+          require("telescope.builtin").live_grep({
+            default_text = vim.fn.expand("<cword>")
+          })
+        end,
+        desc = "Search string in project"
+      },
       { "<leader>si", "<cmd>Telescope lsp_implementations<CR>", desc = "Jump to implementation" },
       { "<leader>sr", "<cmd>Telescope lsp_references<CR>", desc = "Jump to references" },
       { "<leader>sj", "<cmd>Telescope lsp_document_symbols<CR>", desc = "Jump to symbol in buffer" },
