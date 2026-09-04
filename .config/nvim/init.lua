@@ -101,21 +101,53 @@ require("lazy").setup({
       { "<leader>fr", "<cmd>Telescope oldfiles<CR>", desc = "Open recent" },
       { "<leader>hk", "<cmd>Telescope keymaps<CR>", desc = "Open global key bindings" },
       { "<leader>ji", "<cmd>Telescope lsp_document_symbols<CR>", desc = "Jump to symbol in buffer" },
-      { "<leader>jI", "<cmd>Telescope lsp_workspace_symbols<CR>", desc = "Jump to symbol in project" },
+      { "<leader>jI", "<cmd>Telescope lsp_dynamic_workspace_symbols<CR>", desc = "Jump to symbol in project" },
       { "<leader>pf", "<cmd>Telescope find_files<CR>", desc = "Find file in project" },
       { "<leader>rb", "<cmd>Telescope oldfiles<CR>", desc = "Recent buffers" },
       { "<leader>rs", "<cmd>Telescope live_grep<CR>", desc = "Search in project" },
       {
+        "<leader>sc",
+        function()
+          _G.SearchCallers()
+        end,
+        desc = "Show Callers (Incoming calls)"
+      },
+      {
+        "<leader>sC",
+        function()
+          _G.SearchCallees()
+        end,
+        desc = "Show Callees (Outgoing calls)"
+      },
+      {
+        "<leader>so",
+        function()
+          _G.SearchCallees()
+        end,
+        desc = "Show Callees (Outgoing calls)"
+      },
+      {
+        "<leader>sd",
+        function()
+          _G.GoToDefinition()
+        end,
+        desc = "Go to Definition"
+      },
+      {
         "<leader>sg",
         function()
-          require("telescope.builtin").live_grep({
-            default_text = vim.fn.expand("<cword>")
-          })
+          _G.SearchStringInProject()
         end,
         desc = "Search string in project"
       },
       { "<leader>si", "<cmd>Telescope lsp_implementations<CR>", desc = "Jump to implementation" },
-      { "<leader>sr", "<cmd>Telescope lsp_references<CR>", desc = "Jump to references" },
+      {
+        "<leader>sr",
+        function()
+          _G.SearchReferencesInProject()
+        end,
+        desc = "Jump to references"
+      },
       { "<leader>sj", "<cmd>Telescope lsp_document_symbols<CR>", desc = "Jump to symbol in buffer" },
       {
         "<leader>sp",
@@ -128,7 +160,7 @@ require("lazy").setup({
         desc = "Search string in project"
       },
       { "<leader>ss", "<cmd>Telescope current_buffer_fuzzy_find<CR>", desc = "Fuzzy search in current buffer" },
-      { "<leader>sJ", "<cmd>Telescope lsp_workspace_symbols<CR>", desc = "Jump to symbol in project" },
+      { "<leader>sJ", "<cmd>Telescope lsp_dynamic_workspace_symbols<CR>", desc = "Jump to symbol in project" },
       { "<leader>tc", "<cmd>Telescope colorscheme enable_preview=true<CR>", desc = "Preview Themes" },
     },
     config = function()
@@ -140,13 +172,19 @@ require("lazy").setup({
         find_command = { "fdfind", "--type", "f", "--strip-cwd-prefix", "--hidden", "--no-ignore-global", "--exclude", ".git" }
       end
 
+      local actions = require("telescope.actions")
+      local function select_and_center(prompt_bufnr)
+        actions.select_default(prompt_bufnr)
+        vim.cmd("normal! zz")
+      end
+
       require("telescope").setup({
         defaults = {
           layout_strategy = "vertical",
           layout_config = {
             vertical = {
               width = { padding = 0 },
-              height = 0.50,
+              height = { padding = 0 },
               preview_height = 0.60,
               mirror = false,
               anchor = "S",
@@ -170,6 +208,10 @@ require("lazy").setup({
             i = {
               ["<C-j>"] = "move_selection_next",
               ["<C-k>"] = "move_selection_previous",
+              ["<CR>"] = select_and_center,
+            },
+            n = {
+              ["<CR>"] = select_and_center,
             },
           },
         },
@@ -316,7 +358,6 @@ require("lazy").setup({
         { "<leader>r", group = "+Resume/Repeat" },
 
         { "<leader>s", group = "+Search/Symbol" },
-        { "<leader>sc", "<cmd>nohlsearch<CR>", desc = "Clear highlight" },
 
         { "<leader>t", group = "+Toggles" },
         { "<leader>tm", "<cmd>Glow<CR>", desc = "Glow Preview (Markdown)" },
@@ -517,6 +558,111 @@ function _G.ToggleRulers()
   else
     vim.wo.colorcolumn = ""
     print("Rulers: OFF")
+  end
+end
+
+-- Return the word under cursor only if cursor is positioned on a word character
+function _G.GetCursorWord()
+  local col = vim.api.nvim_win_get_cursor(0)[2]
+  local line = vim.api.nvim_get_current_line()
+  if #line == 0 or col >= #line then
+    return ""
+  end
+  local char = line:sub(col + 1, col + 1)
+  if not char:match("[%w_]") then
+    return ""
+  end
+  return vim.fn.expand("<cword>")
+end
+
+function _G.SearchStringInProject()
+  local word = _G.GetCursorWord()
+  local opts = { push_tagstack_on_edit = true, push_cursor_on_edit = true }
+  if word ~= "" then
+    opts.default_text = word
+  end
+  require("telescope.builtin").live_grep(opts)
+end
+
+function _G.SearchReferencesInProject()
+  local word = _G.GetCursorWord()
+  local clients = vim.lsp.get_clients({ bufnr = 0 })
+  local opts = { push_tagstack_on_edit = true, push_cursor_on_edit = true }
+  if word ~= "" and #clients > 0 then
+    require("telescope.builtin").lsp_references(opts)
+  elseif #clients > 0 then
+    require("telescope.builtin").lsp_dynamic_workspace_symbols(opts)
+  else
+    if word ~= "" then
+      opts.default_text = word
+    end
+    require("telescope.builtin").live_grep(opts)
+  end
+end
+
+function _G.GoToDefinition()
+  local word = _G.GetCursorWord()
+  local clients = vim.lsp.get_clients({ bufnr = 0 })
+  local opts = { push_tagstack_on_edit = true, push_cursor_on_edit = true }
+  if word ~= "" and #clients > 0 then
+    vim.lsp.buf.definition({
+      on_list = function(options)
+        if #options.items == 1 then
+          local item = options.items[1]
+          local b = item.bufnr or vim.fn.bufadd(item.filename)
+          vim.cmd("normal! m'")
+          local from = { vim.fn.bufnr("%"), vim.fn.line("."), vim.fn.col("."), 0 }
+          local tagstack = { { tagname = vim.fn.expand("<cword>"), from = from } }
+          vim.fn.settagstack(vim.fn.win_getid(), { items = tagstack }, "t")
+
+          vim.bo[b].buflisted = true
+          vim.api.nvim_set_current_buf(b)
+          vim.api.nvim_win_set_cursor(0, { item.lnum, item.col - 1 })
+          vim.cmd("normal! zvzz")
+        else
+          require("telescope.builtin").lsp_definitions(opts)
+        end
+      end,
+    })
+  elseif #clients > 0 then
+    require("telescope.builtin").lsp_dynamic_workspace_symbols(opts)
+  else
+    if word ~= "" then
+      opts.default_text = word
+    end
+    require("telescope.builtin").live_grep(opts)
+  end
+end
+
+function _G.SearchCallers()
+  local word = _G.GetCursorWord()
+  local clients = vim.lsp.get_clients({ bufnr = 0 })
+  local opts = { push_tagstack_on_edit = true, push_cursor_on_edit = true }
+  if word ~= "" and #clients > 0 then
+    require("telescope.builtin").lsp_incoming_calls(opts)
+  elseif #clients > 0 then
+    require("telescope.builtin").lsp_dynamic_workspace_symbols(opts)
+  else
+    if word ~= "" then
+      opts.default_text = word
+    end
+    require("telescope.builtin").live_grep(opts)
+  end
+end
+
+function _G.SearchCallees()
+  local word = _G.GetCursorWord()
+  local clients = vim.lsp.get_clients({ bufnr = 0 })
+  local opts = { push_tagstack_on_edit = true, push_cursor_on_edit = true }
+  if word ~= "" and #clients > 0 then
+    require("telescope.builtin").lsp_outgoing_calls(opts)
+  elseif #clients > 0 then
+    require("telescope.builtin").lsp_dynamic_workspace_symbols(opts)
+  else
+    if word ~= "" then
+      opts.default_text = word
+    end
+    require("telescope.builtin").live_grep(opts)
   end
 end
 

@@ -6,15 +6,27 @@
     "vscode": "workbench.action.quickOpen"
   },
   {
+    "keys": "s.c",
+    "name": "Show Callers (Incoming calls)",
+    "nvim": "lua _G.SearchCallers()",
+    "vscode": "references-view.showCallHierarchy"
+  },
+  {
+    "keys": "s.C",
+    "name": "Show Callees (Outgoing calls)",
+    "nvim": "lua _G.SearchCallees()",
+    "vscode": "references-view.showOutgoingCalls"
+  },
+  {
     "keys": "s.d",
     "name": "Go to Definition",
-    "nvim": "lua vim.lsp.buf.definition()",
+    "nvim": "lua _G.GoToDefinition()",
     "vscode": "editor.action.revealDefinition"
   },
   {
     "keys": "s.g",
     "name": "Search string in project",
-    "nvim": "lua require('telescope.builtin').live_grep({ default_text = vim.fn.expand('<cword>') })",
+    "nvim": "lua _G.SearchStringInProject()",
     "vscode": "workbench.action.findInFiles"
   },
   {
@@ -26,13 +38,13 @@
   {
     "keys": "s.r",
     "name": "Go to References",
-    "nvim": "Telescope lsp_references",
+    "nvim": "lua _G.SearchReferencesInProject()",
     "vscode": "references-view.findReferences"
   },
   {
     "keys": "s.s",
     "name": "Search symbol in project",
-    "nvim": "Telescope lsp_workspace_symbols",
+    "nvim": "Telescope lsp_dynamic_workspace_symbols",
     "vscode": "workbench.action.showAllSymbols"
   },
   {
