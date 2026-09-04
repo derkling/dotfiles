@@ -1,0 +1,71 @@
+# ----------------------------------------------------------------------
+# Tig Theme: Gruvbox Dark
+# Matches Neovim 'gruvbox' colorscheme (ellisonleao/gruvbox.nvim)
+# ----------------------------------------------------------------------
+
+# General UI
+color default               color223    default     # Gruvbox light4 / fg
+color cursor                color223    color237    bold # Gruvbox bg2
+color cursor-blur           color246    color236
+color status                color223    color237
+color title-focus           color214    color237    bold # Gruvbox yellow / bg2
+color title-blur            color246    color236
+color search-result         color235    color214    bold
+color delimiter             color245    default
+color header                color109    default     bold # Gruvbox blue/aqua
+color line-number           color245    default
+color id                    color214    default     # Gruvbox yellow
+color date                  color245    default     # Gruvbox gray
+color author                color109    default     # Gruvbox blue
+color committer             color108    default     # Gruvbox aqua
+color directory             color109    default
+color mode                  color245    default
+color overflow              color167    default     bold # Gruvbox red
+
+# Revision Graph / Palette (Branches & Commits)
+color graph-commit          color223    default
+color palette-0             color167    default     # Red (#fb4934)
+color palette-1             color142    default     # Green (#b8bb26)
+color palette-2             color214    default     # Yellow (#fabd2f)
+color palette-3             color109    default     # Blue (#83a598)
+color palette-4             color175    default     # Purple (#d3869b)
+color palette-5             color108    default     # Aqua (#8ec07c)
+color palette-6             color208    default     # Orange (#fe8019)
+color palette-7             color167    default     bold
+color palette-8             color142    default     bold
+color palette-9             color214    default     bold
+color palette-10            color109    default     bold
+color palette-11            color175    default     bold
+color palette-12            color108    default     bold
+color palette-13            color208    default     bold
+
+# References / Labels in Main View
+color main-commit           color223    default
+color main-annotated        color223    default     bold
+color main-head             color142    default     bold # Green
+color main-remote           color109    default          # Blue
+color main-tracked          color108    default     bold # Aqua
+color main-tag              color214    default     bold # Yellow
+color main-local-tag        color222    default
+color main-ref              color109    default
+color main-stash            color175    default          # Purple
+
+# Status View
+color stat-none             color245    default
+color stat-staged           color142    default     # Green
+color stat-unstaged         color167    default     # Red
+color stat-untracked        color245    default     # Gray
+
+# Diff View
+color diff-header           color245    default     bold
+color diff-index            color109    default
+color diff-chunk            color175    default     # Purple
+color diff-stat             color109    default
+color diff-add              color142    default     # Green
+color diff-add2             color142    color237
+color diff-del              color167    default     # Red
+color diff-del2             color167    color237
+color diff-add-highlight    color235    color142    bold
+color diff-del-highlight    color235    color167    bold
+color diff-oldmode          color245    default
+color diff-newmode          color245    default

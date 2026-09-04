@@ -1,0 +1,71 @@
+# ----------------------------------------------------------------------
+# Tig Theme: Carbonfox
+# Matches Neovim 'carbonfox' colorscheme (EdenEast/nightfox.nvim)
+# ----------------------------------------------------------------------
+
+# General UI
+color default               color253    default
+color cursor                color255    color236    bold
+color cursor-blur           color250    color234
+color status                color253    color235
+color title-focus           color75     color235    bold
+color title-blur            color245    color234
+color search-result         color16     color222    bold
+color delimiter             color242    default
+color header                color110    default     bold
+color line-number           color242    default
+color id                    color222    default
+color date                  color245    default
+color author                color75     default
+color committer             color110    default
+color directory             color75     default
+color mode                  color245    default
+color overflow              color168    default     bold
+
+# Revision Graph / Palette (Branches & Commits)
+color graph-commit          color253    default
+color palette-0             color110    default     # Soft Blue
+color palette-1             color168    default     # Magenta / Pink
+color palette-2             color79     default     # Cyan / Teal
+color palette-3             color114    default     # Green
+color palette-4             color222    default     # Yellow
+color palette-5             color183    default     # Purple / Lavender
+color palette-6             color209    default     # Orange / Coral
+color palette-7             color75     default     bold
+color palette-8             color175    default     bold
+color palette-9             color80     default     bold
+color palette-10            color120    default     bold
+color palette-11            color228    default     bold
+color palette-12            color189    default     bold
+color palette-13            color216    default     bold
+
+# References / Labels in Main View
+color main-commit           color253    default
+color main-annotated        color253    default     bold
+color main-head             color168    default     bold
+color main-remote           color110    default
+color main-tracked          color79     default     bold
+color main-tag              color222    default     bold
+color main-local-tag        color222    default
+color main-ref              color75     default
+color main-stash            color183    default
+
+# Status View
+color stat-none             color242    default
+color stat-staged           color114    default     # Green
+color stat-unstaged         color168    default     # Magenta / Red
+color stat-untracked        color245    default     # Dim gray
+
+# Diff View
+color diff-header           color245    default     bold
+color diff-index            color110    default
+color diff-chunk            color183    default
+color diff-stat             color75     default
+color diff-add              color114    default
+color diff-add2             color114    color236
+color diff-del              color168    default
+color diff-del2             color168    color236
+color diff-add-highlight    color16     color114    bold
+color diff-del-highlight    color16     color168    bold
+color diff-oldmode          color245    default
+color diff-newmode          color245    default

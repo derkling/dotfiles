@@ -1,0 +1,71 @@
+# ----------------------------------------------------------------------
+# Tig Theme: Catppuccin Mocha
+# Matches Neovim 'catppuccin' colorscheme (catppuccin/nvim)
+# ----------------------------------------------------------------------
+
+# General UI
+color default               color253    default     # Text (#cdd6f4)
+color cursor                color255    color237    bold # Surface0 (#313244)
+color cursor-blur           color250    color235
+color status                color253    color236    # Mantle (#181825)
+color title-focus           color117    color236    bold # Blue (#89b4fa)
+color title-blur            color245    color235
+color search-result         color16     color222    bold # Yellow (#f9e2af)
+color delimiter             color242    default
+color header                color117    default     bold # Blue
+color line-number           color242    default
+color id                    color222    default     # Yellow (#f9e2af)
+color date                  color245    default     # Overlay0 (#6c7086)
+color author                color116    default     # Sky/Sapphire (#74c7ec)
+color committer             color117    default     # Blue (#89b4fa)
+color directory             color117    default
+color mode                  color245    default
+color overflow              color204    default     bold # Red (#f38ba8)
+
+# Revision Graph / Palette (Branches & Commits)
+color graph-commit          color253    default
+color palette-0             color117    default     # Blue (#89b4fa)
+color palette-1             color183    default     # Mauve (#cba6f7)
+color palette-2             color116    default     # Sapphire / Sky (#74c7ec)
+color palette-3             color114    default     # Green (#a6e3a1)
+color palette-4             color222    default     # Yellow (#f9e2af)
+color palette-5             color216    default     # Peach (#fab387)
+color palette-6             color212    default     # Pink / Flamingo (#f5c2e7)
+color palette-7             color117    default     bold
+color palette-8             color183    default     bold
+color palette-9             color116    default     bold
+color palette-10            color114    default     bold
+color palette-11            color222    default     bold
+color palette-12            color216    default     bold
+color palette-13            color212    default     bold
+
+# References / Labels in Main View
+color main-commit           color253    default
+color main-annotated        color253    default     bold
+color main-head             color183    default     bold # Mauve (#cba6f7)
+color main-remote           color117    default          # Blue (#89b4fa)
+color main-tracked          color116    default     bold # Sky (#74c7ec)
+color main-tag              color222    default     bold # Yellow (#f9e2af)
+color main-local-tag        color222    default
+color main-ref              color117    default
+color main-stash            color216    default          # Peach (#fab387)
+
+# Status View
+color stat-none             color242    default
+color stat-staged           color114    default     # Green (#a6e3a1)
+color stat-unstaged         color204    default     # Red (#f38ba8)
+color stat-untracked        color245    default     # Overlay
+
+# Diff View
+color diff-header           color245    default     bold
+color diff-index            color117    default
+color diff-chunk            color183    default     # Mauve (#cba6f7)
+color diff-stat             color116    default
+color diff-add              color114    default     # Green
+color diff-add2             color114    color237
+color diff-del              color204    default     # Red
+color diff-del2             color204    color237
+color diff-add-highlight    color16     color114    bold
+color diff-del-highlight    color16     color204    bold
+color diff-oldmode          color245    default
+color diff-newmode          color245    default

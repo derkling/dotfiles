@@ -1,0 +1,71 @@
+# ----------------------------------------------------------------------
+# Tig Theme: Nightfox
+# Matches Neovim 'nightfox' colorscheme (EdenEast/nightfox.nvim)
+# ----------------------------------------------------------------------
+
+# General UI
+color default               color253    default     # Foreground (#cdcecf)
+color cursor                color255    color236    bold # Selection (#2b3b51)
+color cursor-blur           color250    color234
+color status                color253    color235
+color title-focus           color75     color235    bold # Blue (#719cd6)
+color title-blur            color245    color234
+color search-result         color16     color222    bold # Yellow (#dbc074)
+color delimiter             color242    default
+color header                color75     default     bold # Blue (#719cd6)
+color line-number           color242    default
+color id                    color222    default     # Yellow (#dbc074)
+color date                  color245    default     # Comment (#71839b)
+color author                color116    default     # Cyan (#63cdcf)
+color committer             color75     default     # Blue (#719cd6)
+color directory             color75     default
+color mode                  color245    default
+color overflow              color204    default     bold # Red (#c94f6d)
+
+# Revision Graph / Palette (Branches & Commits)
+color graph-commit          color253    default
+color palette-0             color75     default     # Blue (#719cd6)
+color palette-1             color116    default     # Cyan (#63cdcf)
+color palette-2             color114    default     # Green (#81b29a)
+color palette-3             color215    default     # Orange (#f4a261)
+color palette-4             color222    default     # Yellow (#dbc074)
+color palette-5             color183    default     # Magenta (#9d79d6)
+color palette-6             color204    default     # Red (#c94f6d)
+color palette-7             color75     default     bold
+color palette-8             color116    default     bold
+color palette-9             color114    default     bold
+color palette-10            color215    default     bold
+color palette-11            color222    default     bold
+color palette-12            color183    default     bold
+color palette-13            color204    default     bold
+
+# References / Labels in Main View
+color main-commit           color253    default
+color main-annotated        color253    default     bold
+color main-head             color116    default     bold # Cyan (#63cdcf)
+color main-remote           color75     default          # Blue (#719cd6)
+color main-tracked          color114    default     bold # Green (#81b29a)
+color main-tag              color222    default     bold # Yellow (#dbc074)
+color main-local-tag        color222    default
+color main-ref              color75     default
+color main-stash            color183    default          # Magenta (#9d79d6)
+
+# Status View
+color stat-none             color242    default
+color stat-staged           color114    default     # Green (#81b29a)
+color stat-unstaged         color204    default     # Red (#c94f6d)
+color stat-untracked        color245    default     # Comment
+
+# Diff View
+color diff-header           color245    default     bold
+color diff-index            color75     default
+color diff-chunk            color183    default     # Magenta (#9d79d6)
+color diff-stat             color116    default
+color diff-add              color114    default     # Green
+color diff-add2             color114    color236
+color diff-del              color204    default     # Red
+color diff-del2             color204    color236
+color diff-add-highlight    color16     color114    bold
+color diff-del-highlight    color16     color204    bold
+color diff-oldmode          color245    default
+color diff-newmode          color245    default

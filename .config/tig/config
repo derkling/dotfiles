@@ -1,0 +1,57 @@
+# ==============================================================================
+# Tig Configuration (~/.config/tig/config)
+# ==============================================================================
+#
+# THEME SELECTION & NEOVIM CONSISTENCY
+# ------------------------------------------------------------------------------
+# All theme files are stored under: ~/.config/tig/themes/
+#
+# Available Themes:
+#   - ~/.config/tig/themes/carbonfox.tigrc   -> Neovim 'carbonfox' (Active Default)
+#   - ~/.config/tig/themes/gruvbox.tigrc     -> Neovim 'gruvbox'
+#   - ~/.config/tig/themes/tokyonight.tigrc  -> Neovim 'tokyonight'
+#   - ~/.config/tig/themes/catppuccin.tigrc  -> Neovim 'catppuccin' (Mocha)
+#   - ~/.config/tig/themes/nightfox.tigrc    -> Neovim 'nightfox'
+#
+# To change the theme:
+#   1. Check your Neovim colorscheme in ~/.config/nvim/init.lua
+#   2. Update the 'source' line below to point to the matching theme file.
+# ------------------------------------------------------------------------------
+
+# Active Theme (Matches Neovim: carbonfox)
+source ~/.config/tig/themes/carbonfox.tigrc
+
+# Alternative Themes (uncomment to switch):
+# source ~/.config/tig/themes/gruvbox.tigrc
+# source ~/.config/tig/themes/tokyonight.tigrc
+# source ~/.config/tig/themes/catppuccin.tigrc
+# source ~/.config/tig/themes/nightfox.tigrc
+
+# ==============================================================================
+# General Settings
+# ==============================================================================
+
+# Enable mouse support
+set mouse = true
+
+# Use UTF-8 line graphics for revision graphs and borders
+set line-graphics = utf-8
+
+# Tab size
+set tab-size = 4
+
+# Show commit changes in diff view
+set show-changes = true
+
+# Split views vertically or horizontally (auto adapts based on terminal size)
+set split-view-width = 50%
+set vertical-split = auto
+
+# Refresh mode (auto refresh when repository changes)
+set refresh-mode = auto
+
+# Diff context lines
+set diff-context = 3
+
+# Ignore whitespace options in diff (toggleable with 'W')
+set ignore-space = no
