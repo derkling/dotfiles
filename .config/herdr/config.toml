@@ -18,3 +18,69 @@ accent = "#ECEFF4"
 [theme.custom]
 # Dim inactive borders to maximize contrast with the focused pane
 overlay0 = "#3B4252"
+
+[keys]
+# Prefix key: Align to Ctrl+a
+prefix = "ctrl+a"
+
+# Help and Settings
+help = "prefix+?"
+settings = "prefix+s"
+
+# Config reload: Prefix + Shift + r in both herdr and tmux
+reload_config = "prefix+shift+r"
+
+# Detach: Support both Prefix + d (tmux) and Prefix + q (herdr)
+detach = ["prefix+d", "prefix+q"]
+
+# Splits: Prefix + \ (side-by-side) and Prefix + - (stacked)
+split_vertical = ["prefix+\\", "prefix+v"]
+split_horizontal = "prefix+minus"
+
+# Pane Navigation: Both Prefix + Arrows and Prefix + h/j/k/l
+focus_pane_left = ["prefix+left", "prefix+h"]
+focus_pane_down = ["prefix+down", "prefix+j"]
+focus_pane_up = ["prefix+up", "prefix+k"]
+focus_pane_right = ["prefix+right", "prefix+l"]
+
+# Pane Resize Mode: Prefix + r (matches tmux resize mode)
+resize_mode = "prefix+r"
+
+# Pane Zoom: Align to Prefix + m and Prefix + z
+zoom = ["prefix+m", "prefix+z"]
+
+# Pane Close: Prefix + x
+close_pane = "prefix+x"
+
+# Tabs (tmux Windows):
+# Creation, closing, and renaming
+new_tab = "prefix+c"
+close_tab = ["prefix+&", "prefix+shift+x"]
+rename_tab = ["prefix+,", "prefix+shift+t"]
+
+# Direct Alt and Prefix tab navigation
+previous_tab = ["alt+left", "prefix+p"]
+next_tab = ["alt+right", "prefix+n"]
+switch_tab = ["alt+1..9", "prefix+1..9"]
+
+# Tab Reordering: Alt + Shift + Left/Right and Prefix + Shift + Left/Right
+move_tab_previous = ["alt+shift+left", "prefix+shift+left"]
+move_tab_next = ["alt+shift+right", "prefix+shift+right"]
+
+# Workspaces (tmux Sessions):
+# Workspace picker: Prefix + w
+workspace_picker = "prefix+w"
+rename_workspace = ["prefix+$", "prefix+shift+w"]
+new_workspace = "prefix+shift+n"
+close_workspace = "prefix+shift+d"
+
+# Cycle workspaces (matches tmux Alt + Up/Down and Prefix + ( / ))
+previous_workspace = ["alt+up", "prefix+("]
+next_workspace = ["alt+down", "prefix+)"]
+
+# Copy Mode & Scrollback
+copy_mode = "prefix+["
+edit_scrollback = "prefix+e"
+
+# Last Pane
+last_pane = ["alt+tab", "prefix+tab"]

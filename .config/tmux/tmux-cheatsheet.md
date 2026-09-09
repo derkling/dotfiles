@@ -62,7 +62,7 @@ git clone https://github.com/tmux-plugins/tpm ~/.config/tmux/plugins/tpm
 
 - Prefix: `CTRL + a`
 - Navigate splits / panes: `Prefix + Arrows` or `CTRL + h/j/k/l`
-- Resize splits / panes: `Prefix + h/j/k/l`
+- Resize splits / panes: `Prefix + r` (mode) or `Prefix + h/j/k/l` (nudge)
 - Create new tmux window: `Prefix + c`
 - Navigate to window: `Alt + 1..9` or `Prefix + 1..9`
 - Cycle windows: `Alt + Left/Right` (or `Prefix + n/p`)
@@ -76,6 +76,7 @@ git clone https://github.com/tmux-plugins/tpm ~/.config/tmux/plugins/tpm
 - Save sessions: `Prefix + CTRL + s`
 - Detach: `Prefix + d`
 - Restore session: `Prefix + CTRL + r`
+- Reload config: `Prefix + Shift + r` (or `Prefix + R`)
 - Install plugins: `Prefix + I`
 
 ## Session Persistence (Save & Restore)
