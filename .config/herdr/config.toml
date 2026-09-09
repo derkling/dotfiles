@@ -12,12 +12,29 @@ pane_gaps = false
 # Reclaim the scrollbar column from terminal panes
 pane_scrollbars = false
 
+# Hide collapsed sidebar completely
+sidebar_collapsed_mode = "hidden"
+
 # Light, high-visibility active pane border
 accent = "#ECEFF4"
+
+[ui.sidebar.spaces]
+# Spacing between space entries
+row_gap = 1
+# Ensure git branch and status indicators are displayed
+rows = [["state_icon", "workspace"], ["branch", "git_status"]]
+
+[ui.sidebar.agents]
+# Spacing between agent entries
+row_gap = 1
+rows = [["state_icon", "machine", "workspace", "tab"], ["agent"]]
 
 [theme.custom]
 # Dim inactive borders to maximize contrast with the focused pane
 overlay0 = "#3B4252"
+
+# Light blue background highlight for active space and focused agent
+active_row_bg = "#2D4F7C"
 
 [keys]
 # Prefix key: Align to Ctrl+a
