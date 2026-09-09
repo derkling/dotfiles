@@ -1,0 +1,20 @@
+# Herdr configuration
+
+[terminal]
+new_cwd = "follow"
+
+[ui]
+# Frame split panes with minimal border space (auto leaves single pane borderless)
+pane_borders = "auto"
+pane_outer_borders = true
+pane_gaps = false
+
+# Reclaim the scrollbar column from terminal panes
+pane_scrollbars = false
+
+# Light, high-visibility active pane border
+accent = "#ECEFF4"
+
+[theme.custom]
+# Dim inactive borders to maximize contrast with the focused pane
+overlay0 = "#3B4252"
