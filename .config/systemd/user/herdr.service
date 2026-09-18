@@ -1,0 +1,14 @@
+[Unit]
+Description=Herdr Terminal Workspace Manager Server
+After=network.target
+
+[Service]
+Type=exec
+ExecStart=%h/.local/bin/herdr server
+ExecReload=%h/.local/bin/herdr server reload-config
+ExecStop=%h/.local/bin/herdr server stop
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=default.target
