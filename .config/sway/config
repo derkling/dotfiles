@@ -212,7 +212,7 @@ bindsym $mod+r mode "resize"
 
 # System notifications, this assume the script is
 # available under $HOME/.config/sway/scripts
-exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
+exec dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP && systemctl --user restart ssh-agent.service
 exec setup_notifications
 exec setup_clipboard
 
