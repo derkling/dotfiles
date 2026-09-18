@@ -1,3 +1,4 @@
+onboarding = false
 # Herdr configuration
 
 [terminal]
@@ -101,3 +102,7 @@ edit_scrollback = "prefix+e"
 
 # Last Pane
 last_pane = ["alt+tab", "prefix+tab"]
+
+[theme]
+name = "tokyo-night"
+auto_switch = false
