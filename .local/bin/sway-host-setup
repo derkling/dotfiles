@@ -66,14 +66,41 @@ case $hostname in
 	# Wallpaper
         swaymsg 'output "*" bg "~/Pictures/Wallpapers/current" fill'
 
-        # Internal monitoring configuration for ThinkPad
-        swaymsg 'output "eDP-1" resolution 3840x2400 pos 3840 1400 scale 2'
+        # External monitor definitions
+        EXT_H="Lenovo Group Limited LEN T32p-20 VNA5088K"
+        EXT_O="Lenovo Group Limited LEN P32p-20 VNA7394D"
+        EXT_B="Dell Inc. DELL U2518D 3C4YP99OBPEL"
+
+        swaymsg "output \"$EXT_H\" resolution 3840x2160@60Hz pos 0 0 scale 1"
+        swaymsg "output \"$EXT_O\" resolution 3840x2160@60Hz pos 0 0 scale 1"
+        swaymsg "output \"$EXT_B\" resolution 2560x1440@60Hz pos 0 0 scale 1"
+
+        # Dynamically position internal monitor (eDP-1, 3840x2400 @ scale 2 => 1920x1200)
+        # on the right of the active external monitor so that the external monitor's
+        # bottom-right corner (EXT_WIDTH, EXT_HEIGHT) matches eDP-1's bottom-left corner.
+        INT_HEIGHT=1200
+        read -r EXT_WIDTH EXT_HEIGHT < <(
+            swaymsg -t get_outputs | jq -r '
+                map(select(.name != "eDP-1" and .active == true))
+                | first
+                | if . then "\(.rect.width) \(.rect.height)" else "0 0" end
+            '
+        )
+        if [ "${EXT_WIDTH:-0}" -gt 0 ] && [ "${EXT_HEIGHT:-0}" -gt 0 ]; then
+            INT_POS_X=$EXT_WIDTH
+            INT_POS_Y=$(( EXT_HEIGHT - INT_HEIGHT ))
+            (( INT_POS_Y < 0 )) && INT_POS_Y=0
+        else
+            INT_POS_X=0
+            INT_POS_Y=0
+        fi
+        swaymsg "output \"eDP-1\" resolution 3840x2400 pos ${INT_POS_X} ${INT_POS_Y} scale 2"
 
         # Variables and bindings for ThinkPad
         echo '#### External monitor(s)' >> "$TEMP_CONFIG_FILE"
 
         echo '# Home' >> "$TEMP_CONFIG_FILE"
-        echo 'set $extH "Lenovo Group Limited LEN T32p-20 VNA5088K"' >> "$TEMP_CONFIG_FILE"
+        echo "set \$extH \"$EXT_H\"" >> "$TEMP_CONFIG_FILE"
         echo 'output $extH resolution 3840x2160@60Hz pos 0 0 scale 1' >> "$TEMP_CONFIG_FILE"
         echo 'bindsym $mod+Shift+h move workspace to output $extH' >> "$TEMP_CONFIG_FILE"
 
@@ -81,13 +108,13 @@ case $hostname in
         echo '# NOTE: For ThinkVision P32p-20, ensure "USB Source Selection" is set' >> "$TEMP_CONFIG_FILE"
         echo '# to "USB 2.0" in the OSD to allow 4K@60Hz over USB-C. USB 3.0 mode' >> "$TEMP_CONFIG_FILE"
         echo '# limits bandwidth to 2 lanes, restricting resolution to 4K@30Hz.' >> "$TEMP_CONFIG_FILE"
-        echo 'set $extO "Lenovo Group Limited LEN P32p-20 VNA7394D"' >> "$TEMP_CONFIG_FILE"
+        echo "set \$extO \"$EXT_O\"" >> "$TEMP_CONFIG_FILE"
         echo 'output $extO resolution 3840x2160@60Hz pos 0 0 scale 1' >> "$TEMP_CONFIG_FILE"
         echo 'bindsym $mod+Shift+o move workspace to output $extO' >> "$TEMP_CONFIG_FILE"
 
         echo '# Parents' >> "$TEMP_CONFIG_FILE"
-        echo 'set $extB "Dell Inc. DELL U2518D 3C4YP99OBPEL"' >> "$TEMP_CONFIG_FILE"
-        echo 'output $extB resolution 3840x2160@60Hz pos 0 0 scale 1.2' >> "$TEMP_CONFIG_FILE"
+        echo "set \$extB \"$EXT_B\"" >> "$TEMP_CONFIG_FILE"
+        echo 'output $extB resolution 2560x1440@60Hz pos 0 0 scale 1' >> "$TEMP_CONFIG_FILE"
         echo 'bindsym $mod+Shift+b move workspace to output $extB' >> "$TEMP_CONFIG_FILE"
 
         # Variables and bindings for derkling
@@ -96,6 +123,7 @@ case $hostname in
         echo '# NOTE: position has to compensate for scaling to ensure workspace areas are' >> "$TEMP_CONFIG_FILE"
         echo '# contiguous, otherwise the mouse pointer will not be able to cross screen' >> "$TEMP_CONFIG_FILE"
         echo '# boundaries.' >> "$TEMP_CONFIG_FILE"
+        echo "output \"eDP-1\" resolution 3840x2400 pos ${INT_POS_X} ${INT_POS_Y} scale 2" >> "$TEMP_CONFIG_FILE"
 
 	# Move back to internal monitor
         echo 'bindsym $mod+Shift+p move workspace to output eDP-1' >> "$TEMP_CONFIG_FILE"
