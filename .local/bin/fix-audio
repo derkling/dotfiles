@@ -1,0 +1,352 @@
+#!/bin/bash
+# ~/.local/bin/fix-audio - Diagnose and repair PipeWire, ALSA, and Bluetooth
+#
+# ==============================================================================
+# WHY AUDIO BREAKS ON THIS SYSTEM
+# ==============================================================================
+# 1. Per-App Mute Persistence on Disconnect:
+#    When Bluetooth headphones disconnect mid-playback (or USB docks reset),
+#    PipeWire/Chrome can race during stream rerouting and persist '"mute":true'
+#    or a stale '"target":"bluez_output.*"' for the application inside
+#    ~/.local/state/wireplumber/stream-properties. Hardware sinks show unmuted
+#    in Waybar/pavucontrol, yet the application's own sink-input stays muted.
+#
+# 2. Bluetooth HSP/HFP Auto-Switch Trap:
+#    When Chrome/Meet opens a microphone stream, if the external USB webcam mic
+#    (Logitech BRIO) reset or defaulted to its broken digital 'iec958-stereo'
+#    profile, WirePlumber falls back to the Bluetooth headset mic and switches
+#    the headphones from stereo 'a2dp-sink' into mono 'headset-head-unit'.
+#    Worse:
+#      - 'headphone-hf-output' in 'default-routes' can persist '"mute":true',
+#        immediately muting the headphones whenever a mic stream opens.
+#      - If disconnected while in HSP/HFP mode, 'bluetooth-autoswitch' records
+#        'saved-headset-profile=headset-head-unit', trapping the headset in
+#        mono HFP instead of restoring stereo A2DP after mic streams close.
+#
+# 3. Bose NC 700 BLE vs. Classic Bluetooth & USB Charging Quirk:
+#    Bose NC 700 advertises a separate BLE GATT endpoint ('LE-DerkOse') that
+#    stays active even while USB-charging (when its Classic Bluetooth A2DP
+#    radio is disabled, and its USB-C port only exposes a HID interface with no
+#    USB audio). BlueZ reports 'Connected: yes' for the BLE link even though no
+#    A2DP audio transport exists until Classic BT profile 0000110b is forced.
+#
+# ==============================================================================
+# WHAT THIS SCRIPT DOES
+# ==============================================================================
+# 1. Ensures pipewire, pipewire-pulse, and wireplumber user services are active,
+#    unblocks rfkill, and powers on the Bluetooth controller.
+# 2. Safely stops wireplumber (preventing in-memory state from overwriting disk)
+#    and sanitizes ~/.local/state/wireplumber/ to clear persisted stream/route
+#    mutes, stale pinned Bluetooth targets, stuck HFP autoswitch targets, and
+#    broken USB webcam 'iec958-stereo' profiles before restarting wireplumber.
+# 3. Detects the Bose USB-charging trap and BLE-only connections, forces Classic
+#    Bluetooth A2DP ('0000110b') connection on paired headsets, and switches any
+#    connected Bluetooth card onto the stereo 'a2dp-sink' profile.
+# 4. Sets the default microphone to an external USB analog mic (or internal mic)
+#    so apps do not hijack the Bluetooth headset mic and drop out of A2DP.
+# 5. Unmutes ALSA hardware controls, unmutes the active PipeWire output sink,
+#    unmutes all active application playback streams, and routes them cleanly.
+# ==============================================================================
+
+set -uo pipefail
+
+# Source host-specific settings
+if [ -f "$HOME/.config/shell/host.sh" ]; then
+    # shellcheck disable=SC1091
+    source "$HOME/.config/shell/host.sh"
+fi
+
+# Colors for output (matching sanity-check style)
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m'
+
+function log_ok()   { echo -e " ✅ ${GREEN}$1${NC}"; }
+function log_warn() { echo -e " ⚠️  ${YELLOW}$1${NC}"; }
+function log_err()  { echo -e " ❌ ${RED}$1${NC}"; }
+function log_info() { echo -e " 🔍 ${BLUE}$1${NC}"; }
+
+echo -e "${BLUE}--- 🎧 Audio & Bluetooth Repair Tool 🎧 ---${NC}"
+
+# ==============================================================================
+# 1. Core Daemons & Bluetooth Controller
+# ==============================================================================
+log_info "Checking audio and Bluetooth services..."
+
+for svc in pipewire.service pipewire-pulse.service wireplumber.service; do
+    if ! systemctl --user is-active --quiet "$svc"; then
+        log_warn "User service $svc is not active. Starting..."
+        systemctl --user restart "$svc"
+        sleep 1
+    fi
+done
+log_ok "PipeWire and WirePlumber user services are running"
+
+if systemctl is-active --quiet bluetooth.service 2>/dev/null; then
+    if command -v rfkill &>/dev/null && rfkill list bluetooth | grep -q "Soft blocked: yes"; then
+        log_warn "Bluetooth is soft-blocked via rfkill. Unblocking..."
+        rfkill unblock bluetooth || true
+        sleep 1
+    fi
+    if command -v bluetoothctl &>/dev/null; then
+        if ! bluetoothctl show 2>/dev/null | grep -q "Powered: yes"; then
+            log_warn "Bluetooth controller is powered off. Powering on..."
+            bluetoothctl power on >/dev/null 2>&1 || true
+            sleep 1
+        fi
+        log_ok "Bluetooth controller is powered on"
+    fi
+else
+    log_warn "System bluetooth.service is not active"
+fi
+
+# ==============================================================================
+# 2. Sanitize WirePlumber Persistent State (~/.local/state/wireplumber)
+# ==============================================================================
+WP_STATE_DIR="$HOME/.local/state/wireplumber"
+if [ -d "$WP_STATE_DIR" ]; then
+    NEEDS_WP_FIX=$(python3 - "$WP_STATE_DIR" << 'PYEOF'
+import pathlib, re, sys
+
+base = pathlib.Path(sys.argv[1])
+dirty = False
+
+# Check stream-properties for muted output streams
+sp = base / "stream-properties"
+if sp.exists():
+    txt = sp.read_text()
+    for line in txt.splitlines():
+        if line.startswith("Output/Audio:") and '"mute":true' in line:
+            dirty = True
+
+# Check default-routes for muted Bluetooth outputs or off=hf-output
+dr = base / "default-routes"
+if dr.exists():
+    txt = dr.read_text()
+    for line in txt.splitlines():
+        if line.startswith("bluez_card.") and ":output:" in line and '"mute":true' in line:
+            dirty = True
+        if line.startswith("bluez_card.") and ":profile:off=" in line and "hf-output" in line:
+            dirty = True
+
+# Check bluetooth-autoswitch for stuck headset-head-unit restore target
+ba = base / "bluetooth-autoswitch"
+if ba.exists() and "=headset-head-unit" in ba.read_text():
+    dirty = True
+
+# Check default-profile for broken BRIO iec958-stereo profile
+dp = base / "default-profile"
+if dp.exists() and "Logitech_BRIO" in dp.read_text() and "iec958-stereo" in dp.read_text():
+    dirty = True
+
+print("1" if dirty else "0")
+PYEOF
+    )
+
+    if [ "$NEEDS_WP_FIX" = "1" ]; then
+        log_warn "Found corrupted/muted state in WirePlumber persistence files. Repairing..."
+        systemctl --user stop wireplumber.service
+        python3 - "$WP_STATE_DIR" << 'PYEOF'
+import pathlib, re, sys
+
+base = pathlib.Path(sys.argv[1])
+
+# 1. Unmute Output/Audio streams in stream-properties & drop stale pinned BT targets
+sp = base / "stream-properties"
+if sp.exists():
+    lines = []
+    for line in sp.read_text().splitlines():
+        if line.startswith("Output/Audio:"):
+            line = line.replace('"mute":true', '"mute":false')
+            line = re.sub(r',\s*"target":"bluez_output\.[^"]+"', '', line)
+        lines.append(line)
+    sp.write_text("\n".join(lines) + "\n")
+
+# 2. Unmute Bluetooth output routes in default-routes
+dr = base / "default-routes"
+if dr.exists():
+    lines = []
+    for line in dr.read_text().splitlines():
+        if line.startswith("bluez_card.") and ":output:" in line:
+            line = line.replace('"mute":true', '"mute":false')
+        if line.startswith("bluez_card.") and ":profile:off=" in line:
+            line = line.replace("headphone-hf-output", "headphone-output")
+            line = line.replace("headset-hf-output", "headset-output")
+        lines.append(line)
+    dr.write_text("\n".join(lines) + "\n")
+
+# 3. Ensure bluetooth-autoswitch restores a2dp-sink, not headset-head-unit
+ba = base / "bluetooth-autoswitch"
+if ba.exists():
+    txt = re.sub(r'=headset-head-unit[^\n]*', '=a2dp-sink', ba.read_text())
+    ba.write_text(txt)
+
+# 4. Fix Logitech BRIO profile to analog-stereo (iec958 causes PCM I/O errors)
+dp = base / "default-profile"
+if dp.exists():
+    txt = dp.read_text().replace("input:iec958-stereo", "input:analog-stereo")
+    dp.write_text(txt)
+PYEOF
+        systemctl --user start wireplumber.service
+        sleep 2
+        log_ok "WirePlumber persistent state repaired and service restarted"
+    else
+        log_ok "WirePlumber persistent state is clean"
+    fi
+fi
+
+# ==============================================================================
+# 3. Bluetooth Headphones (USB Charging Trap, BLE Trap, & A2DP Profile)
+# ==============================================================================
+if command -v lsusb &>/dev/null && lsusb -d 05a7:40fc &>/dev/null; then
+    log_warn "Bose NC 700 is plugged into USB! Bose disables Bluetooth audio while USB charging."
+    log_warn "Unplug the USB-C charging cable from the headphones to use Bluetooth audio."
+fi
+
+if command -v bluetoothctl &>/dev/null; then
+    # Find paired devices that support Audio Sink (0000110b-0000-1000-8000-00805f9b34fb)
+    BT_AUDIO_MACS=()
+    while read -r _ mac _; do
+        [ -z "${mac:-}" ] && continue
+        if bluetoothctl info "$mac" 2>/dev/null | grep -qi "0000110b-0000-1000-8000-00805f9b34fb"; then
+            BT_AUDIO_MACS+=("$mac")
+        fi
+    done < <(bluetoothctl devices Paired 2>/dev/null)
+
+    CONNECTED_BT_CARD=""
+    for mac in "${BT_AUDIO_MACS[@]}"; do
+        mac_u="${mac//:/_}"
+        dev_name=$(bluetoothctl info "$mac" 2>/dev/null | awk -F': ' '/^\tAlias:/{print $2; exit}')
+        is_conn=$(bluetoothctl info "$mac" 2>/dev/null | awk '/^\tConnected:/{print $2; exit}')
+
+        if [ "$is_conn" = "yes" ]; then
+            # Check for BLE-only trap (Connected in BlueZ, but no PipeWire bluez_card)
+            if ! pactl list cards short 2>/dev/null | grep -q "bluez_card.${mac_u}"; then
+                log_warn "Bluetooth '$dev_name' ($mac) is connected via BLE only (no audio). Forcing A2DP..."
+                timeout 6 busctl call org.bluez "/org/bluez/hci0/dev_${mac_u}" \
+                    org.bluez.Device1 ConnectProfile s "0000110b-0000-1000-8000-00805f9b34fb" >/dev/null 2>&1 || true
+                sleep 1.5
+            fi
+        fi
+
+        if pactl list cards short 2>/dev/null | grep -q "bluez_card.${mac_u}"; then
+            CONNECTED_BT_CARD="bluez_card.${mac_u}"
+            log_ok "Bluetooth audio device connected: $dev_name ($mac)"
+            break
+        fi
+    done
+
+    # If no Bluetooth audio card is connected yet, try connecting the first paired headset briefly
+    if [ -z "$CONNECTED_BT_CARD" ] && [ "${#BT_AUDIO_MACS[@]}" -gt 0 ]; then
+        for mac in "${BT_AUDIO_MACS[@]}"; do
+            mac_u="${mac//:/_}"
+            dev_name=$(bluetoothctl info "$mac" 2>/dev/null | awk -F': ' '/^\tAlias:/{print $2; exit}')
+            log_info "Attempting A2DP connection to $dev_name ($mac)..."
+            if timeout 5 busctl call org.bluez "/org/bluez/hci0/dev_${mac_u}" \
+                org.bluez.Device1 ConnectProfile s "0000110b-0000-1000-8000-00805f9b34fb" >/dev/null 2>&1; then
+                sleep 1.5
+                if pactl list cards short 2>/dev/null | grep -q "bluez_card.${mac_u}"; then
+                    CONNECTED_BT_CARD="bluez_card.${mac_u}"
+                    log_ok "Connected to $dev_name ($mac)"
+                    break
+                fi
+            fi
+        done
+        if [ -z "$CONNECTED_BT_CARD" ]; then
+            log_info "No Bluetooth headphones currently powered on/in range (using speakers)"
+        fi
+    fi
+
+    # Ensure connected Bluetooth card is using high-fidelity stereo A2DP profile
+    if [ -n "$CONNECTED_BT_CARD" ]; then
+        ACTIVE_PROFILE=$(pactl list cards 2>/dev/null | awk -v card="$CONNECTED_BT_CARD" '
+            $1 == "Name:" && $2 == card { found=1 }
+            found && /Active Profile:/ { print $3; exit }
+        ')
+        if [[ "$ACTIVE_PROFILE" != a2dp-sink* ]]; then
+            log_warn "Bluetooth card $CONNECTED_BT_CARD is on profile '$ACTIVE_PROFILE'. Switching to a2dp-sink..."
+            pactl set-card-profile "$CONNECTED_BT_CARD" a2dp-sink 2>/dev/null || true
+            sleep 1
+        else
+            log_ok "Bluetooth card $CONNECTED_BT_CARD active profile: $ACTIVE_PROFILE"
+        fi
+    fi
+fi
+
+# ==============================================================================
+# 4. Microphone (Default Source) Setup
+# ==============================================================================
+# Prefer external USB analog mic (e.g. Logitech BRIO / RODE) over BT headset mic
+# so that opening a mic stream does not drop Bluetooth headphones into mono HFP.
+USB_MIC=$(pactl list sources short 2>/dev/null | awk '/alsa_input\.usb-.*analog-stereo/{print $2; exit}')
+INT_MIC=$(pactl list sources short 2>/dev/null | awk '/alsa_input\.pci-.*(Mic1|analog-stereo)/{print $2; exit}')
+
+TARGET_SOURCE="${USB_MIC:-${INT_MIC:-}}"
+if [ -n "$TARGET_SOURCE" ]; then
+    pactl set-default-source "$TARGET_SOURCE" 2>/dev/null || true
+    pactl set-source-mute "$TARGET_SOURCE" 0 2>/dev/null || true
+    log_ok "Default microphone: $TARGET_SOURCE (unmuted)"
+fi
+
+# ==============================================================================
+# 5. Output Sink, ALSA Mixer & Application Streams
+# ==============================================================================
+# Ensure hardware ALSA Master/Speaker controls are not muted
+if command -v amixer &>/dev/null; then
+    amixer -c 0 set Master unmute >/dev/null 2>&1 || true
+    amixer -c 0 set Speaker unmute >/dev/null 2>&1 || true
+fi
+
+BT_SINK=$(pactl list sinks short 2>/dev/null | awk '/bluez_output\./{print $2; exit}')
+SPEAKER_SINK=$(pactl list sinks 2>/dev/null | grep -B 1 "Description: .*${HOST_AUDIO_SINK_PATTERN:-Speaker}" | awk '/Name:/{print $2; exit}')
+
+# Also ensure internal speaker sink is unmuted for clean fallback
+if [ -n "$SPEAKER_SINK" ]; then
+    pactl set-sink-mute "$SPEAKER_SINK" 0 2>/dev/null || true
+fi
+
+TARGET_SINK="${BT_SINK:-${SPEAKER_SINK:-}}"
+if [ -n "$TARGET_SINK" ]; then
+    pactl set-default-sink "$TARGET_SINK" 2>/dev/null || true
+    pactl set-sink-mute "$TARGET_SINK" 0 2>/dev/null || true
+
+    VOL_PERC=$(pactl get-sink-volume "$TARGET_SINK" 2>/dev/null | grep -Po '[0-9]+(?=%)' | head -n 1 || echo "0")
+    if [ "${VOL_PERC:-0}" -lt 20 ]; then
+        log_warn "Output sink '$TARGET_SINK' volume is too low (${VOL_PERC}%). Setting to 70%..."
+        pactl set-sink-volume "$TARGET_SINK" 70% 2>/dev/null || true
+        VOL_PERC=70
+    fi
+    log_ok "Active output sink: $TARGET_SINK (unmuted at ${VOL_PERC}%)"
+else
+    log_err "No valid audio output sink found!"
+fi
+
+# Unmute all application playback streams (sink-inputs) and route to TARGET_SINK
+SINK_INPUT_IDS=$(pactl list sink-inputs short 2>/dev/null | awk '{print $1}')
+if [ -n "$SINK_INPUT_IDS" ]; then
+    for id in $SINK_INPUT_IDS; do
+        APP_NAME=$(pactl list sink-inputs 2>/dev/null | awk -v id="#$id" '
+            $1 == "Sink" && $2 == "Input" && $3 == id { found=1 }
+            found && /application\.name =/ { gsub(/"/, "", $3); print substr($0, index($0,$3)); exit }
+        ')
+        MUTE_STATE=$(pactl list sink-inputs 2>/dev/null | awk -v id="#$id" '
+            $1 == "Sink" && $2 == "Input" && $3 == id { found=1 }
+            found && $1 == "Mute:" { print $2; exit }
+        ')
+        if [ "$MUTE_STATE" = "yes" ]; then
+            log_warn "Application stream '${APP_NAME:-#$id}' was MUTED. Unmuting..."
+            pactl set-sink-input-mute "$id" 0 2>/dev/null || true
+        else
+            log_ok "Application stream '${APP_NAME:-#$id}' is unmuted"
+        fi
+        if [ -n "$TARGET_SINK" ]; then
+            pactl move-sink-input "$id" "$TARGET_SINK" 2>/dev/null || true
+        fi
+    done
+else
+    log_info "No active application playback streams right now"
+fi
+
+echo -e "${BLUE}--------------------------------------------${NC}"
