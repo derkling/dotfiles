@@ -1,0 +1,31 @@
+#!/bin/bash
+# ~/.local/bin/sway-session - Synchronize Sway lifecycle with systemd --user
+
+export XDG_CURRENT_DESKTOP=sway
+export XDG_SESSION_DESKTOP=sway
+
+# 1. Propagate Wayland/Sway environment to systemd --user and D-Bus
+systemctl --user import-environment \
+    DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --systemd \
+        DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP
+fi
+
+# 2. Start sway-session.target on first launch, or reload waybar on Sway reload
+if systemctl --user is-active --quiet sway-session.target; then
+    systemctl --user reload-or-restart waybar.service
+else
+    systemctl --user start sway-session.target
+    systemctl --user start waybar.service
+fi
+
+# 3. Ensure a single shutdown watcher ties sway-session.target to Sway's lifetime
+if ! pgrep -u "$USER" -f "swaymsg -t subscribe.*shutdown" >/dev/null 2>&1; then
+    (
+        swaymsg -t subscribe '["shutdown"]' >/dev/null 2>&1
+        systemctl --user stop sway-session.target
+        systemctl --user unset-environment \
+            DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP
+    ) &
+fi
