@@ -146,6 +146,20 @@ if [ "$IS_REMOTE" -eq 0 ]; then
         log_err "Systemd: Found failed units: 💣\n$FAILED_UNITS"
     fi
 
+    # 9. Bluetooth Resume Recovery Check
+    if [ -d /sys/class/rfkill ] && systemctl is-active --quiet bluetooth.service 2>/dev/null; then
+        if systemctl --user is-active --quiet bluetooth-resume-fix.service 2>/dev/null; then
+            log_ok "Bluetooth: Resume recovery daemon is active "
+        else
+            log_warn "Bluetooth: Resume recovery daemon is inactive. Starting..."
+            if systemctl --user start bluetooth-resume-fix.service 2>/dev/null; then
+                log_ok "Bluetooth: Resume recovery daemon started "
+            else
+                log_err "Bluetooth: Failed to start bluetooth-resume-fix.service 🛑"
+            fi
+        fi
+    fi
+
 fi
 
 # ==============================================================================

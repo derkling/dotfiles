@@ -43,8 +43,14 @@ if command -v gcertstatus &>/dev/null; then
     gcertstatus --check_ssh=false &>/dev/null || CERT_OK=0
 fi
 
+# 7. Bluetooth Resume Fix
+BT_OK=1
+if [ -d /sys/class/rfkill ] && systemctl is-active --quiet bluetooth.service 2>/dev/null; then
+    systemctl --user is-active --quiet bluetooth-resume-fix.service 2>/dev/null || BT_OK=0
+fi
+
 # Aggregate Status
-if [ $AUDIO_OK -eq 1 ] && [ $MAKO_OK -eq 1 ] && [ $NET_OK -eq 1 ] && [ $SYS_OK -eq 1 ] && [ $DOT_OK -eq 1 ] && [ $CERT_OK -eq 1 ]; then
+if [ $AUDIO_OK -eq 1 ] && [ $MAKO_OK -eq 1 ] && [ $NET_OK -eq 1 ] && [ $SYS_OK -eq 1 ] && [ $DOT_OK -eq 1 ] && [ $CERT_OK -eq 1 ] && [ $BT_OK -eq 1 ]; then
     CLASS="ok"
     TEXT="🛡️"
     TOOLTIP="System Healthy"
@@ -58,6 +64,7 @@ else
     [ $SYS_OK -eq 0 ] && TOOLTIP="${TOOLTIP}- Failed Systemd Units\n"
     [ $DOT_OK -eq 0 ] && TOOLTIP="${TOOLTIP}- Dotfiles Dirty\n"
     [ $CERT_OK -eq 0 ] && TOOLTIP="${TOOLTIP}- Google Certs Expired\n"
+    [ $BT_OK -eq 0 ] && TOOLTIP="${TOOLTIP}- Bluetooth Resume Fix Inactive\n"
 fi
 
 echo "{\"text\": \"$TEXT\", \"class\": \"$CLASS\", \"tooltip\": \"$TOOLTIP\"}"

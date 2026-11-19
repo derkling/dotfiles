@@ -1,0 +1,12 @@
+[Unit]
+Description=Reset wedged Bluetooth controller automatically after system suspend
+Documentation=file://%h/.local/bin/fix-bluetooth
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/fix-bluetooth --resume-daemon
+Restart=on-failure
+RestartSec=3s
+
+[Install]
+WantedBy=default.target

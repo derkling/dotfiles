@@ -1,0 +1,423 @@
+#!/bin/bash
+# ~/.local/bin/fix-bluetooth - Diagnose, reset, and auto-heal Bluetooth on resume
+#
+# ==============================================================================
+# WHY BLUETOOTH / BLE MICE BREAK AFTER S2IDLE SUSPEND
+# ==============================================================================
+# 1. Missing USB Remote-Wakeup & No USB Reset-Resume on Intel AX210 (8087:0032):
+#    On Intel AX210 M.2 Wi-Fi/BT combo cards, the Bluetooth controller sits on
+#    an internal USB 2.0 port with 'persist=1' and 'power/wakeup=disabled'.
+#    Because 'btusb_wakeup()' sees 'device_may_wakeup() == false', kernel
+#    'hci_suspend_sync()' enters BT_SUSPEND_DISCONNECT on s2idle entry: it
+#    forcibly disconnects bonded BLE HID mice and disables LE passive scanning.
+#    Meanwhile, 'BTUSB_INTEL_COMBINED' does not set 'udev->reset_resume = 1', so
+#    while the shared AX210 combo silicon transitions across s2idle (Slp_S0#),
+#    the USB interface remains on standby VBUS without a USB reset on resume.
+#
+# 2. Firmware & Kernel LE Passive-Scan / LL-Privacy Desynchronization:
+#    With 'btusb.enable_autosuspend=Y' racing against 'PM_SUSPEND_PREPARE' and
+#    no USB reset on s2idle exit, the Intel RAM firmware ('ibt-0041-0041.sfi')
+#    wakes with wedged BLE Link-Layer initiator and hardware resolving/accept
+#    list state ('Opcode 0x2042 failed: -112', 'le-connection-abort-by-local',
+#    corrupted ACL framing). On resume, 'hci_resume_sync()' does not reset
+#    'hdev' and skips resending '0x2011'/'0x2027'/'0x202d' when kernel lists
+#    already match host memory.
+#
+# 3. Why Standard Software Restarts Fail:
+#    - 'systemctl restart bluetooth' only restarts userspace 'bluetoothd' on the
+#      MGMT socket; 'hci0' stays UP RUNNING in the kernel and firmware is
+#      untouched.
+#    - 'bluetoothctl power off/on' only sends a soft 'HCI_Reset' (0x0c03) to the
+#      already-wedged RAM firmware without resetting USB or reloading '.sfi'.
+#    - Toggling 'rfkill' ('tpacpi_bluetooth_sw' / platform BT_DISABLE#) cuts
+#      controller power, triggers a clean USB disconnect + re-enumeration,
+#      reloads the Intel '.sfi'/'.ddc' firmware from scratch in ~1.5s, and
+#      restores automatic BLE mouse reconnection immediately.
+#
+# 4. Logitech BLE Pairing-Button Trap:
+#    Never long-press the bottom pairing button on Logitech BLE mice (MX
+#    Anywhere 3, M650, etc.) to troubleshoot reconnection: entering pairing mode
+#    increments the mouse's BLE Static Random MAC address (+1), invalidating the
+#    existing Linux bond.
+# ==============================================================================
+
+set -uo pipefail
+
+LOCK_FILE="${XDG_RUNTIME_DIR:-/tmp}/fix-bluetooth.lock"
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m'
+
+log_ok()   { echo -e " ✅ ${GREEN}$1${NC}"; }
+log_warn() { echo -e " ⚠️  ${YELLOW}$1${NC}"; }
+log_err()  { echo -e " ❌ ${RED}$1${NC}"; }
+log_info() { echo -e " 🔍 ${BLUE}$1${NC}"; }
+
+usage() {
+    cat <<'EOF'
+Usage: fix-bluetooth [--auto-reset | --resume-daemon | --help]
+
+Options:
+  (no args)        Interactive diagnosis and hardware cold-reset of Bluetooth.
+  --auto-reset     Non-interactive post-resume reset (skips if BT was user-off).
+  --resume-daemon  Listen to systemd-logind PrepareForSleep and auto-reset.
+  --help           Show this help message.
+EOF
+}
+
+# Return 0 if Bluetooth is currently unblocked in rfkill, 1 if blocked/absent.
+is_bt_rfkill_enabled() {
+    local found=0
+    local has_platform=0
+    local rftype rfname rfsoft rfhard
+
+    for dir in /sys/class/rfkill/rfkill*; do
+        [ -d "$dir" ] || continue
+        rf_type=$(cat "$dir/type" 2>/dev/null || true)
+        [ "$rf_type" = "bluetooth" ] || continue
+        found=1
+        rfname=$(cat "$dir/name" 2>/dev/null || true)
+        rfhard=$(cat "$dir/hard" 2>/dev/null || echo "0")
+        [ "$rfhard" = "1" ] && return 1
+        case "$rfname" in
+            hci*) ;;
+            *) has_platform=1 ;;
+        esac
+    done
+
+    [ "$found" -eq 1 ] || return 1
+
+    for dir in /sys/class/rfkill/rfkill*; do
+        [ -d "$dir" ] || continue
+        rf_type=$(cat "$dir/type" 2>/dev/null || true)
+        [ "$rf_type" = "bluetooth" ] || continue
+        rfname=$(cat "$dir/name" 2>/dev/null || true)
+        if [ "$has_platform" -eq 1 ]; then
+            case "$rfname" in
+                hci*) continue ;;
+            esac
+        fi
+        rfsoft=$(cat "$dir/soft" 2>/dev/null || echo "0")
+        [ "$rfsoft" = "1" ] && return 1
+    done
+
+    return 0
+}
+
+has_platform_bt_rfkill() {
+    local rf_type rfname
+    for dir in /sys/class/rfkill/rfkill*; do
+        [ -d "$dir" ] || continue
+        rf_type=$(cat "$dir/type" 2>/dev/null || true)
+        [ "$rf_type" = "bluetooth" ] || continue
+        rfname=$(cat "$dir/name" 2>/dev/null || true)
+        case "$rfname" in
+            hci*) ;;
+            *) return 0 ;;
+        esac
+    done
+    return 1
+}
+
+has_intel_usb_bt() {
+    local dev vid cls
+    for dev in /sys/bus/usb/devices/*; do
+        [ -f "$dev/idVendor" ] || continue
+        vid=$(cat "$dev/idVendor" 2>/dev/null || true)
+        [ "$vid" = "8087" ] || continue
+        cls=$(cat "$dev/bDeviceClass" 2>/dev/null || true)
+        if [ "$cls" = "e0" ] || [ -d "$dev/$(basename "$dev"):1.0/bluetooth" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+perform_rfkill_reset() {
+    local quiet="${1:-0}"
+    local i
+
+    if ! command -v rfkill >/dev/null 2>&1; then
+        [ "$quiet" -eq 1 ] || log_err "rfkill command not found"
+        return 1
+    fi
+
+    [ "$quiet" -eq 1 ] || log_info "Cycling Bluetooth hardware power via rfkill..."
+    if ! rfkill block bluetooth; then
+        [ "$quiet" -eq 1 ] || log_err "Failed to block Bluetooth via rfkill"
+        return 1
+    fi
+
+    if has_platform_bt_rfkill; then
+        # Wait up to 3.0s for USB disconnect to remove /sys/class/bluetooth/hci0
+        for ((i = 0; i < 30; i++)); do
+            if [ ! -e /sys/class/bluetooth/hci0 ]; then
+                break
+            fi
+            sleep 0.1
+        done
+        sleep 0.3
+    else
+        sleep 0.5
+    fi
+
+    if ! rfkill unblock bluetooth; then
+        [ "$quiet" -eq 1 ] || log_err "Failed to unblock Bluetooth via rfkill"
+        return 1
+    fi
+
+    # Wait up to 6.0s for hci0 to enumerate, load firmware, and register in BlueZ
+    for ((i = 0; i < 30; i++)); do
+        if [ -e /sys/class/bluetooth/hci0 ] && bluetoothctl show >/dev/null 2>&1; then
+            break
+        fi
+        sleep 0.2
+    done
+
+    if command -v bluetoothctl >/dev/null 2>&1; then
+        for ((i = 0; i < 15; i++)); do
+            if bluetoothctl show 2>/dev/null | grep -q "Powered: yes"; then
+                break
+            fi
+            bluetoothctl power on >/dev/null 2>&1 || true
+            sleep 0.2
+        done
+    fi
+
+    if bluetoothctl show 2>/dev/null | grep -q "Powered: yes"; then
+        [ "$quiet" -eq 1 ] || log_ok "Bluetooth controller cold-reset and powered on"
+        return 0
+    fi
+
+    [ "$quiet" -eq 1 ] || log_warn "Controller reset completed, waiting for BlueZ power-on"
+    return 0
+}
+
+run_auto_reset() {
+    exec 9>"$LOCK_FILE"
+    flock -n 9 || exit 0
+
+    if ! systemctl is-active --quiet bluetooth.service 2>/dev/null; then
+        exit 0
+    fi
+
+    if ! is_bt_rfkill_enabled; then
+        echo "fix-bluetooth: Bluetooth is soft/hard blocked; skipping auto-reset."
+        exit 0
+    fi
+
+    # On non-Intel controllers, do not disrupt an already-active BT connection.
+    if ! has_intel_usb_bt; then
+        if command -v bluetoothctl >/dev/null 2>&1 && \
+           [ -n "$(bluetoothctl devices Connected 2>/dev/null)" ]; then
+            exit 0
+        fi
+    fi
+
+    echo "fix-bluetooth: Performing post-resume hardware reset of Bluetooth controller..."
+    if perform_rfkill_reset 1; then
+        echo "fix-bluetooth: Post-resume Bluetooth controller reset succeeded."
+    else
+        echo "fix-bluetooth: Post-resume Bluetooth controller reset failed." >&2
+        exit 1
+    fi
+}
+
+run_resume_daemon() {
+    exec python3 - "$0" <<'PYEOF'
+import os
+import subprocess
+import sys
+import gi
+
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib
+
+SCRIPT_PATH = sys.argv[1]
+
+
+def is_bt_rfkill_enabled() -> bool:
+    rfkill_base = "/sys/class/rfkill"
+    if not os.path.isdir(rfkill_base):
+        return False
+
+    entries = []
+    for name in sorted(os.listdir(rfkill_base)):
+        path = os.path.join(rfkill_base, name)
+        try:
+            with open(os.path.join(path, "type"), encoding="utf-8") as f:
+                if f.read().strip() != "bluetooth":
+                    continue
+            with open(os.path.join(path, "name"), encoding="utf-8") as f:
+                sw_name = f.read().strip()
+            with open(os.path.join(path, "soft"), encoding="utf-8") as f:
+                soft = f.read().strip()
+            with open(os.path.join(path, "hard"), encoding="utf-8") as f:
+                hard = f.read().strip()
+            entries.append((sw_name, soft, hard))
+        except OSError:
+            continue
+
+    if not entries:
+        return False
+    if any(hard == "1" for _, _, hard in entries):
+        return False
+
+    platform = [e for e in entries if not e[0].startswith("hci")]
+    relevant = platform if platform else entries
+    return all(soft == "0" for _, soft, _ in relevant)
+
+
+class ResumeWatcher:
+    def __init__(self) -> None:
+        self.bt_was_enabled = is_bt_rfkill_enabled()
+        self.pending_source = 0
+
+    def trigger_reset(self) -> bool:
+        self.pending_source = 0
+        print("fix-bluetooth: Triggering post-resume auto-reset...", flush=True)
+        subprocess.Popen([SCRIPT_PATH, "--auto-reset"])
+        return False
+
+    def on_prepare_for_sleep(
+        self,
+        _conn: Gio.DBusConnection,
+        _sender: str,
+        _path: str,
+        _iface: str,
+        _signal: str,
+        params: GLib.Variant,
+    ) -> None:
+        entering_sleep = params.unpack()[0]
+        if entering_sleep:
+            self.bt_was_enabled = is_bt_rfkill_enabled()
+            print(
+                f"fix-bluetooth: Entering sleep (bt_enabled={self.bt_was_enabled})",
+                flush=True,
+            )
+            return
+
+        now_enabled = is_bt_rfkill_enabled()
+        print(
+            f"fix-bluetooth: Resumed from sleep "
+            f"(before={self.bt_was_enabled}, now={now_enabled})",
+            flush=True,
+        )
+        if not self.bt_was_enabled and not now_enabled:
+            print(
+                "fix-bluetooth: Bluetooth was disabled prior to sleep; leaving off.",
+                flush=True,
+            )
+            return
+
+        if self.pending_source:
+            GLib.source_remove(self.pending_source)
+        self.pending_source = GLib.timeout_add(600, self.trigger_reset)
+
+
+def main() -> None:
+    watcher = ResumeWatcher()
+    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+    bus.signal_subscribe(
+        "org.freedesktop.login1",
+        "org.freedesktop.login1.Manager",
+        "PrepareForSleep",
+        "/org/freedesktop/login1",
+        None,
+        Gio.DBusSignalFlags.NONE,
+        watcher.on_prepare_for_sleep,
+    )
+    print("fix-bluetooth: Listening for systemd-logind PrepareForSleep signals.", flush=True)
+    GLib.MainLoop().run()
+
+
+if __name__ == "__main__":
+    main()
+PYEOF
+}
+
+run_interactive() {
+    echo -e "${BLUE}---  Bluetooth Controller & HID Repair Tool  ---${NC}"
+
+    if ! systemctl is-active --quiet bluetooth.service 2>/dev/null; then
+        log_err "System bluetooth.service is not active (run: sudo systemctl start bluetooth)"
+        exit 1
+    fi
+    log_ok "System bluetooth.service is running"
+
+    if systemctl --user list-unit-files bluetooth-resume-fix.service >/dev/null 2>&1; then
+        if ! systemctl --user is-active --quiet bluetooth-resume-fix.service; then
+            log_warn "User service bluetooth-resume-fix.service is inactive. Starting..."
+            systemctl --user start bluetooth-resume-fix.service || true
+        fi
+        if systemctl --user is-active --quiet bluetooth-resume-fix.service; then
+            log_ok "Automatic suspend/resume recovery service is active"
+        fi
+    fi
+
+    exec 9>"$LOCK_FILE"
+    if ! flock -n 9; then
+        log_info "Another fix-bluetooth reset is already in progress; waiting..."
+        flock 9
+    fi
+
+    perform_rfkill_reset 0
+    flock -u 9
+
+    if ! command -v bluetoothctl >/dev/null 2>&1; then
+        exit 0
+    fi
+
+    log_info "Checking paired Bluetooth HID devices (mice/keyboards)..."
+    local mac dev_name is_trusted is_conn any_hid=0
+    while read -r _ mac _; do
+        [ -z "${mac:-}" ] && continue
+        if bluetoothctl info "$mac" 2>/dev/null | grep -Eqi "00001812-|00001124-"; then
+            any_hid=1
+            dev_name=$(bluetoothctl info "$mac" 2>/dev/null | awk -F': ' '/^\tAlias:/{print $2; exit}')
+            is_trusted=$(bluetoothctl info "$mac" 2>/dev/null | awk '/^\tTrusted:/{print $2; exit}')
+            is_conn=$(bluetoothctl info "$mac" 2>/dev/null | awk '/^\tConnected:/{print $2; exit}')
+
+            if [ "$is_trusted" != "yes" ]; then
+                log_warn "Marking '$dev_name' ($mac) as Trusted for passive auto-reconnect..."
+                bluetoothctl trust "$mac" >/dev/null 2>&1 || true
+            fi
+
+            if [ "$is_conn" = "yes" ]; then
+                log_ok "HID connected: $dev_name ($mac)"
+            else
+                log_info "HID armed for auto-reconnect: $dev_name ($mac) — move or click it to wake"
+            fi
+        fi
+    done < <(bluetoothctl devices Paired 2>/dev/null)
+
+    if [ "$any_hid" -eq 0 ]; then
+        log_warn "No paired Bluetooth HID devices found"
+    else
+        echo -e " 💡 ${BLUE}Tip: Move/click the mouse to wake it. Do NOT hold the bottom pairing button${NC}"
+        echo -e "    ${BLUE}(long-pressing pairing rotates Logitech BLE MAC addresses and breaks the bond).${NC}"
+    fi
+}
+
+case "${1:-}" in
+    --auto-reset)
+        run_auto_reset
+        ;;
+    --resume-daemon)
+        run_resume_daemon
+        ;;
+    -h|--help)
+        usage
+        ;;
+    "")
+        run_interactive
+        ;;
+    *)
+        log_err "Unknown option: $1"
+        usage >&2
+        exit 1
+        ;;
+esac
