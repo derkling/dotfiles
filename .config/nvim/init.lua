@@ -243,7 +243,7 @@ require("lazy").setup({
     config = function()
       require("mason").setup()
       require("mason-lspconfig").setup({
-        ensure_installed = { "clangd" },
+        ensure_installed = { "clangd", "marksman" },
       })
 
       local lsp_util = require("lspconfig.util")
@@ -267,6 +267,7 @@ require("lazy").setup({
         end,
       })
       vim.lsp.enable('clangd')
+      vim.lsp.enable('marksman')
 
       -- Keymaps for navigation (Global LSP mappings)
       vim.api.nvim_create_autocmd("LspAttach", {
@@ -360,8 +361,11 @@ require("lazy").setup({
         { "<leader>s", group = "+Search/Symbol" },
 
         { "<leader>t", group = "+Toggles" },
-        { "<leader>tm", "<cmd>Glow<CR>", desc = "Glow Preview (Markdown)" },
+        { "<leader>tg", "<cmd>Glow<CR>", desc = "Glow Preview (Markdown)" },
         { "<leader>tl", "<cmd>set wrap!<CR>", desc = "Toggle word wrap" },
+        { "<leader>tm", "<cmd>Markview toggle<CR>", desc = "Toggle Markdown render (inline)" },
+        { "<leader>tM", "<cmd>Markview splitToggle<CR>", desc = "Toggle Markdown split preview" },
+        { "<leader>tp", "<cmd>lua _G.ToggleLivePreview()<CR>", desc = "Toggle Markdown browser preview" },
         { "<leader>ts", "<cmd>lua _G.ToggleSpell()<CR>", desc = "Toggle spell checking" },
         { "<leader>tw", "<cmd>set list!<CR>", desc = "Toggle render whitespace" },
 
@@ -419,6 +423,58 @@ require("lazy").setup({
           wk.add(dynamic_spec)
         end
       end
+    end,
+  },
+
+  -- 7. Treesitter & Markdown Rendering
+  {
+    "nvim-treesitter/nvim-treesitter",
+    branch = "master",
+    lazy = false,
+    build = ":TSUpdate",
+    config = function()
+      require("nvim-treesitter.configs").setup({
+        ensure_installed = {
+          "c",
+          "html",
+          "lua",
+          "markdown",
+          "markdown_inline",
+          "query",
+          "vim",
+          "vimdoc",
+          "yaml",
+        },
+        auto_install = true,
+        highlight = { enable = true },
+      })
+    end,
+  },
+  {
+    "OXY2DEV/markview.nvim",
+    lazy = false,
+    dependencies = { "nvim-treesitter/nvim-treesitter" },
+    opts = function()
+      local presets = require("markview.presets")
+      return vim.tbl_deep_extend("force", presets.no_nerd_fonts, {
+        preview = {
+          icon_provider = vim.g.have_nerd_font and "devicons" or "",
+          modes = { "n", "no", "c" },
+          hybrid_modes = {},
+        },
+      })
+    end,
+  },
+  {
+    "brianhuster/live-preview.nvim",
+    cmd = { "LivePreview" },
+    opts = {
+      port = 5500,
+      sync_scroll = true,
+      browser = "default",
+    },
+    config = function(_, opts)
+      require("livepreview.config").set(opts)
     end,
   },
 
@@ -743,7 +799,54 @@ vim.api.nvim_create_autocmd("BufWinLeave", {
   command = "setlocal foldexpr< foldmethod<",
 })
 
--- Markdown: Glow Preview
+-- Markdown: Defaults, Glow & Live Browser Preview
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "markdown",
+  callback = function()
+    vim.opt_local.textwidth = 80
+    vim.opt_local.wrap = true
+    vim.opt_local.linebreak = true
+    vim.opt_local.conceallevel = 2
+  end,
+})
+
+_G.live_preview_active = false
+_G.live_preview_buf = nil
+
+function _G.ToggleLivePreview()
+  if _G.live_preview_active then
+    pcall(vim.cmd, "LivePreview close")
+    _G.live_preview_active = false
+    _G.live_preview_buf = nil
+    print("LivePreview: OFF")
+  else
+    local ok = pcall(vim.cmd, "LivePreview start")
+    if ok then
+      _G.live_preview_active = true
+      _G.live_preview_buf = vim.api.nvim_get_current_buf()
+      print("LivePreview: ON")
+    end
+  end
+end
+
+vim.api.nvim_create_autocmd("BufEnter", {
+  pattern = { "*.md", "*.markdown" },
+  callback = function(ev)
+    if not _G.live_preview_active or ev.buf == _G.live_preview_buf then
+      return
+    end
+    if vim.bo[ev.buf].buftype ~= "" then
+      return
+    end
+    local name = vim.api.nvim_buf_get_name(ev.buf)
+    if name ~= "" and vim.fn.filereadable(name) == 1 then
+      _G.live_preview_buf = ev.buf
+      pcall(vim.cmd, "LivePreview start")
+    end
+  end,
+  desc = "Auto-follow active Markdown buffer in LivePreview",
+})
+
 vim.api.nvim_create_user_command("Glow", function()
   local file = vim.fn.expand("%")
   -- Open glow in a new terminal buffer in a split
