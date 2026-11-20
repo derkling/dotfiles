@@ -1,16 +1,36 @@
-# GEMINI.md - Operational Mandates
+# AGENTS.md - Dotfiles Operational Mandates
 
-This file provides critical operational constraints for LLM agents working on
-this repository. For architectural details, directory structure, and the
-"Split Configuration Strategy", refer to the **README.md**.
+This `$HOME` workspace is the user's personal **dotfiles** repository
+(symlink-free bare Git repo at `~/.dotfiles`), organized according to
+`README.md`. **Always read `README.md` before modifying packages, profiles, or
+subsystems.**
 
-## 1. Management Workflow (MANDATORY)
+## 1. Engagement & Architecture Rules
+
+- **Layered Profile Strategy (Privacy-First)**:
+    - Profiles are managed via `~/.dotfiles_profile` (e.g., `work`, `lab`);
+      hostnames use the short hostname (first part of `hostname -f`).
+    - Never commit private tokens, API keys, or work/host-specific settings to
+      generic tracked files. Place them in untracked `*.{profile}` or
+      `*.{hostname}` overrides (e.g., `~/.config/shell/vars.{profile}.sh`,
+      `~/.config/git/config.{profile}`, `~/.ssh/config.d/{profile}`,
+      `~/.local/bin/{profile}/`).
+- **Dependency Management**:
+    - Add new tools with an inline comment to `~/.config/Fedfile.system` (host
+      `rpm-ostree`), `Fedfile.toolbox` (container), `Debfile`, `Pacfile`, or
+      `Cargofile` (all support optional `.{hostname}` overrides), then apply
+      with `make -C ~/.config bootstrap`.
+- **Shell Aliases & Functions**:
+    - Put shared aliases in `~/.config/shell/aliases.sh` (Bash/Zsh/Fish) and
+      Fish-specific functions in `~/.config/fish/functions/`.
+
+## 2. Management Workflow (MANDATORY)
 - **Tooling**: NEVER use standard `git` commands. ALWAYS use the `config`
   alias (e.g., `config status`, `config add`, `config commit`).
 - **Permissions**: This is a bare repository. Modifications happen directly in
   `$HOME` or `~/.config`.
 
-## 2. Commit Message Standards
+## 3. Commit Message Standards
 - **Format**: Reflow all messages to 78 characters.
 - **Structure**: [Prefix] Descriptive subject line, followed by an empty line,
   and a detailed imperative changelog.
@@ -22,7 +42,7 @@ this repository. For architectural details, directory structure, and the
     - **Privacy**: These commits MUST NOT be pushed to public remotes (e.g.,
       GitHub). The `config` alias enforces this.
 
-## 3. Environment Awareness (Toolbox/Atomic)
+## 4. Environment Awareness (Toolbox/Atomic)
 - **Detection**: Check `/run/.containerenv` or `VARIANT_ID=toolbx` in
   `/etc/os-release`.
 - **Host Access**: If in a toolbox, the host rootfs is at `/run/host`.
@@ -32,7 +52,7 @@ this repository. For architectural details, directory structure, and the
     - For system-level modifications (e.g., `rpm-ostree install`), propose the
       command to the user and ask them to run it on the host.
 
-## 4. Subsystem Rules
+## 5. Subsystem Rules
 - **Systemd**:
     - Never modify `/usr/lib/systemd/`. Always use user-specific drop-in
       overrides in `~/.config/systemd/user/<service>.service.d/override.conf`.
@@ -45,7 +65,7 @@ this repository. For architectural details, directory structure, and the
     - Use `fish -c '<command>'` for non-interactive testing.
 - **Neovim**: `make -C ~/.config clean-nvim` is available for cache purging.
 
-## 5. Diagnostic Commands
+## 6. Diagnostic Commands
 - `sanity-check`: Run the system health check tool.
 - `make bootstrap`: Unified provisioning for both Fedora Atomic and Debian.
 - `config diff`: Review pending changes before committing.
