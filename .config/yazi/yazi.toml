@@ -23,12 +23,15 @@ zathura = [
 geeqie = [
 	{ run = 'command -v geeqie >/dev/null && geeqie "$1"', orphan = true, desc = "Open with Geeqie" },
 ]
+gwenview = [
+	{ run = 'command -v gwenview >/dev/null && gwenview "$1"', orphan = true, desc = "Open with Gwenview" },
+]
 
 [open]
 rules = [
 	{ url = "*.pdf", use = [ "zathura", "open" ] },
 	{ mime = "text/*", use = [ "edit", "open" ] },
-	{ mime = "image/*", use = [ "geeqie", "open" ] },
+	{ mime = "image/*", use = [ "gwenview", "open" ] },
 	{ mime = "video/*", use = [ "open" ] },
 	{ mime = "audio/*", use = [ "open" ] },
 	{ mime = "*", use = [ "open", "edit" ] },
