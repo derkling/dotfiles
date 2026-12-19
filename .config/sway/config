@@ -46,10 +46,19 @@ client.background       #F8F8F200
 include /etc/sway/config-vars.d/*
 
 ################################################################################
-### Machine-specific settings
+### Output & Machine-specific settings
 #
-# Machine-specific settings are applied by the sway-host-setup script.
-# This script is executed every time the sway configuration is reloaded.
+# - Display layout (resolution, position, scale, hotplug profiles) for internal
+#   and external monitors is managed by the `kanshi` systemd user service:
+#     Config: ~/.config/kanshi/config
+#     Status: systemctl --user status kanshi.service && kanshictl status
+#   Use `wdisplays` for live visual adjustments and `swaymsg -t get_outputs`
+#   to inspect output descriptions ("<make> <model> <serial>") for new profiles.
+#
+# - Host-specific input settings, wallpaper, and workspace-to-output shortcuts
+#   (e.g. $mod+Shift+p for internal eDP-1, $mod+Shift+h for home external) are
+#   applied on every Sway reload by ~/.local/bin/sway-host-setup into
+#   ~/.config/sway/.temp_host_config.
 #
 exec_always --no-startup-id ~/.local/bin/sway-host-setup
 include ~/.config/sway/.temp_host_config
