@@ -53,6 +53,7 @@
   ses = send-email --suppress-cc=all --confirm=always --to="Patrick Bellasi <derkling@matbug.net>"
   compare = "!f() { git range-diff $1~..$1 ${2:-HEAD}~..${2:-HEAD}; }; f"
   compare-index = "!git-compare-index"
+  cs = commit -s
 
 [color]
   diff = auto
