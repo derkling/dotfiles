@@ -24,6 +24,12 @@ if [[ "$1" == "tig" ]]; then
     exit $?
 fi
 
+# Special handling for 'sync-github' command to safely sync generic commits
+if [[ "$1" == "sync-github" ]]; then
+    shift
+    exec "$HOME/.local/bin/config-sync-github" "$@"
+fi
+
 # Special handling for the 'add' command, everything is excluded by default,
 # thus add an implicit -f assuming all add are intentional.
 if [[ "$1" == "add" ]]; then
@@ -64,24 +70,51 @@ fi
 
 # Special handling for 'push' command to prevent leaking work-related commits to public remotes
 if [[ "$1" == "push" ]]; then
+    # Parse positional args (skip flags starting with '-')
+    REMOTE=""
+    REFSPEC=""
+    for arg in "${@:2}"; do
+        if [[ "$arg" == -* ]]; then
+            continue
+        elif [[ -z "$REMOTE" ]]; then
+            REMOTE="$arg"
+        elif [[ -z "$REFSPEC" ]]; then
+            REFSPEC="$arg"
+            break
+        fi
+    done
     # Default to google if no remote is provided
-    REMOTE="${2:-google}"
+    REMOTE="${REMOTE:-google}"
+
     # Check if we are pushing to github
     if [[ "$REMOTE" == "github" ]]; then
-        # Identify the branch being pushed
-        BRANCH=$(git $GIT_OPTS rev-parse --abbrev-ref HEAD)
-        # If the remote branch exists, check only the commits to be pushed
-        # Otherwise, check all commits in the current branch
-        RANGE="HEAD"
-        if git $GIT_OPTS rev-parse --verify "github/${BRANCH}" &>/dev/null; then
-            RANGE="github/${BRANCH}..HEAD"
+        CUR_BRANCH=$(git $GIT_OPTS rev-parse --abbrev-ref HEAD)
+        if [[ -n "$REFSPEC" ]]; then
+            LOCAL_REF="${REFSPEC%%:*}"
+            LOCAL_REF="${LOCAL_REF#+}"
+            if [[ "$REFSPEC" == *:* ]]; then
+                REMOTE_BRANCH="${REFSPEC#*:}"
+            else
+                REMOTE_BRANCH="$LOCAL_REF"
+            fi
+            REMOTE_BRANCH="${REMOTE_BRANCH#refs/heads/}"
+        else
+            LOCAL_REF="HEAD"
+            REMOTE_BRANCH="$CUR_BRANCH"
         fi
 
-        # Check for any "Work:" prefixed commits that would be pushed
-        if git $GIT_OPTS log "$RANGE" --oneline | grep -q "\[Work:"; then
+        # If the remote branch exists, check only the commits to be pushed
+        # Otherwise, check all commits reachable from LOCAL_REF
+        RANGE="$LOCAL_REF"
+        if git $GIT_OPTS rev-parse --verify "github/${REMOTE_BRANCH}" &>/dev/null; then
+            RANGE="github/${REMOTE_BRANCH}..${LOCAL_REF}"
+        fi
+
+        # Check for any "Work:" or "Private:" prefixed commits that would be pushed
+        if git $GIT_OPTS log "$RANGE" --oneline | grep -Eq "\[(Work|Private)([:\]]|$)"; then
             echo -e " 🛑 ${RED}ERROR: Attempting to push work-related commits to GitHub!${NC}"
-            echo -e " The following commits have the 'Work:' prefix:"
-            git $GIT_OPTS log "$RANGE" --oneline | grep "\[Work:"
+            echo -e " The following commits have a work/private prefix:"
+            git $GIT_OPTS log "$RANGE" --oneline | grep -E "\[(Work|Private)([:\]]|$)"
             exit 1
         fi
     fi

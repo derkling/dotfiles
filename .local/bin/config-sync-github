@@ -1,0 +1,917 @@
+#!/usr/bin/env python3
+"""Sync generic dotfiles commits onto a public GitHub branch safely.
+
+Workflow:
+  1. Fetch the target (github) and source remotes.
+  2. Rebase the local target branch onto <target_remote>/<target_remote_branch>
+     inside an isolated temporary git worktree (never touching $HOME).
+  3. Identify new source commits since the sync watermark, skip work/private
+     commits and paths, and cherry-pick clean generic commits onto the target
+     branch.
+  4. Run a prefix, path, and content leak audit across every commit queued for
+     pushing (<target_remote>/<target_remote_branch>..<target_branch>).
+  5. Open tig to review all commits queued for pushing and push only after
+     explicit interactive confirmation.
+
+Layered profile configuration (optional INI files, loaded in order):
+  - ~/.config/dotfiles/sync-github.conf
+  - ~/.config/dotfiles/sync-github.<profile>.conf   (from ~/.dotfiles_profile)
+  - ~/.config/dotfiles/sync-github.<hostname>.conf  (short hostname)
+"""
+
+from __future__ import annotations
+
+import argparse
+import configparser
+import fnmatch
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+RED = "\033[0;31m"
+GREEN = "\033[0;32m"
+YELLOW = "\033[1;33m"
+BLUE = "\033[0;34m"
+BOLD = "\033[1m"
+NC = "\033[0m"
+
+HOME = Path.home()
+DOTFILES_DIR = HOME / ".dotfiles"
+CONFIG_BIN = HOME / ".local" / "bin" / "config"
+
+DEFAULT_EXCLUDE_PREFIXES = [
+    r"^\[Work([:\]]|$)",
+    r"^\[Private([:\]]|$)",
+]
+
+DEFAULT_EXCLUDE_PATHS = [
+    ".local/bin/work/*",
+    ".ssh/config.d/work",
+    ".ssh/config.d/work/*",
+    "*.work",
+    "*.work.*",
+    "*/*.work",
+    "*/*.work.*",
+]
+
+DEFAULT_LEAK_PATTERNS = [
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
+    r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b",
+    r"\bAKIA[0-9A-Z]{16}\b",
+]
+
+
+def log_ok(msg: str) -> None:
+    print(f" ✅ {GREEN}{msg}{NC}")
+
+
+def log_info(msg: str) -> None:
+    print(f" 🔍 {BLUE}{msg}{NC}")
+
+
+def log_warn(msg: str) -> None:
+    print(f" ⚠️  {YELLOW}{msg}{NC}")
+
+
+def log_err(msg: str) -> None:
+    print(f" ❌ {RED}{msg}{NC}", file=sys.stderr)
+
+
+@dataclass
+class SyncConfig:
+    source_remote: str = ""
+    source_ref: str = ""
+    target_remote: str = "github"
+    target_branch: str = "github"
+    target_remote_branch: str = "master"
+    watermark_ref: str = "refs/sync/github-last-source"
+    exclude_prefixes: list[str] = field(
+        default_factory=lambda: list(DEFAULT_EXCLUDE_PREFIXES)
+    )
+    exclude_paths: list[str] = field(
+        default_factory=lambda: list(DEFAULT_EXCLUDE_PATHS)
+    )
+    leak_patterns: list[str] = field(
+        default_factory=lambda: list(DEFAULT_LEAK_PATTERNS)
+    )
+    loaded_files: list[str] = field(default_factory=list)
+
+
+def _split_multiline(val: str) -> list[str]:
+    items = []
+    for raw in val.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        items.append(line)
+    return items
+
+
+def _detect_profile() -> str:
+    env_prof = os.environ.get("DOTFILES_PROFILE", "").strip()
+    if env_prof:
+        return env_prof
+    prof_file = HOME / ".dotfiles_profile"
+    if prof_file.is_file():
+        return prof_file.read_text(encoding="utf-8").strip()
+    return ""
+
+
+def _detect_short_hostname() -> str:
+    env_host = os.environ.get("DOTFILES_HOSTNAME", "").strip()
+    if env_host:
+        return env_host
+    return socket.gethostname().split(".")[0]
+
+
+def load_config() -> SyncConfig:
+    cfg = SyncConfig()
+    conf_dir = HOME / ".config" / "dotfiles"
+    candidates = [conf_dir / "sync-github.conf"]
+
+    profile = _detect_profile()
+    if profile:
+        candidates.append(conf_dir / f"sync-github.{profile}.conf")
+
+    short_host = _detect_short_hostname()
+    if short_host:
+        candidates.append(conf_dir / f"sync-github.{short_host}.conf")
+
+    for path in candidates:
+        if not path.is_file():
+            continue
+        parser = configparser.ConfigParser(interpolation=None)
+        parser.read(path, encoding="utf-8")
+        cfg.loaded_files.append(str(path))
+
+        if parser.has_section("sync"):
+            sec = parser["sync"]
+            for key in (
+                "source_remote",
+                "source_ref",
+                "target_remote",
+                "target_branch",
+                "target_remote_branch",
+                "watermark_ref",
+            ):
+                if key in sec and sec[key].strip():
+                    setattr(cfg, key, sec[key].strip())
+
+        if parser.has_section("filters"):
+            sec = parser["filters"]
+            if "exclude_prefixes" in sec:
+                cfg.exclude_prefixes.extend(
+                    _split_multiline(sec["exclude_prefixes"])
+                )
+            if "exclude_paths" in sec:
+                cfg.exclude_paths.extend(
+                    _split_multiline(sec["exclude_paths"])
+                )
+            if "leak_patterns" in sec:
+                cfg.leak_patterns.extend(
+                    _split_multiline(sec["leak_patterns"])
+                )
+
+    env_source = os.environ.get("DOTFILES_SYNC_SOURCE", "").strip()
+    if env_source:
+        cfg.source_ref = env_source
+
+    return cfg
+
+
+def git_bare(
+    args: list[str],
+    *,
+    check: bool = True,
+    capture: bool = True,
+    input_text: str | None = None,
+) -> subprocess.CompletedProcess[str]:
+    cmd = ["git", f"--git-dir={DOTFILES_DIR}", *args]
+    return subprocess.run(
+        cmd,
+        check=check,
+        text=True,
+        input=input_text,
+        capture_output=capture,
+    )
+
+
+def git_wt(
+    wt: Path,
+    args: list[str],
+    *,
+    check: bool = True,
+    capture: bool = True,
+) -> subprocess.CompletedProcess[str]:
+    cmd = ["git", "-C", str(wt), *args]
+    return subprocess.run(cmd, check=check, text=True, capture_output=capture)
+
+
+def ref_exists(ref: str) -> bool:
+    res = git_bare(["rev-parse", "--verify", "--quiet", ref], check=False)
+    return res.returncode == 0
+
+
+def rev_parse(ref: str) -> str:
+    return git_bare(["rev-parse", ref]).stdout.strip()
+
+
+def is_ancestor(ancestor: str, descendant: str) -> bool:
+    res = git_bare(
+        ["merge-base", "--is-ancestor", ancestor, descendant], check=False
+    )
+    return res.returncode == 0
+
+
+def commit_subject(sha: str) -> str:
+    return git_bare(["show", "-s", "--format=%s", sha]).stdout.strip()
+
+
+def commit_subject_and_author_date(sha: str) -> tuple[str, str]:
+    out = git_bare(["show", "-s", "--format=%s%n%ai", sha]).stdout.splitlines()
+    if len(out) < 2:
+        return (out[0] if out else "", "")
+    return (out[0].strip(), out[1].strip())
+
+
+def commit_files(sha: str) -> list[str]:
+    out = git_bare(
+        ["diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha]
+    ).stdout
+    return [line for line in out.splitlines() if line]
+
+
+def commit_patch_id(sha: str) -> str:
+    diff = git_bare(["diff-tree", "-p", "--root", "--no-commit-id", sha]).stdout
+    if not diff.strip():
+        return ""
+    res = subprocess.run(
+        ["git", "patch-id", "--stable"],
+        input=diff,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    parts = res.stdout.strip().split()
+    return parts[0] if parts else ""
+
+
+def matches_any_regex(text: str, regexes: list[re.Pattern[str]]) -> list[str]:
+    hits = []
+    for pat in regexes:
+        m = pat.search(text)
+        if m:
+            hits.append(f"{pat.pattern} -> {m.group(0)!r}")
+    return hits
+
+
+def path_is_excluded(relpath: str, globs: list[str]) -> bool:
+    for pattern in globs:
+        if fnmatch.fnmatch(relpath, pattern):
+            return True
+    return False
+
+
+def compile_regexes(patterns: list[str]) -> list[re.Pattern[str]]:
+    compiled = []
+    for p in patterns:
+        compiled.append(re.compile(p, re.IGNORECASE))
+    return compiled
+
+
+def scan_commit_leaks(
+    sha: str,
+    prefix_res: list[re.Pattern[str]],
+    exclude_paths: list[str],
+    leak_res: list[re.Pattern[str]],
+) -> list[str]:
+    """Return a list of leak/policy violation descriptions for a commit."""
+    violations: list[str] = []
+    subj = commit_subject(sha)
+
+    for pat in prefix_res:
+        if pat.search(subj):
+            violations.append(f"excluded prefix ({pat.pattern}): {subj}")
+
+    for fpath in commit_files(sha):
+        if path_is_excluded(fpath, exclude_paths):
+            violations.append(f"excluded path: {fpath}")
+
+    msg = git_bare(["show", "-s", "--format=%B", sha]).stdout
+    for idx, line in enumerate(msg.splitlines(), 1):
+        for pat in leak_res:
+            m = pat.search(line)
+            if m:
+                violations.append(
+                    f"commit message line {idx} matched {pat.pattern}: "
+                    f"{m.group(0)!r}"
+                )
+
+    diff = git_bare(
+        ["diff-tree", "-p", "--root", "--no-commit-id", sha]
+    ).stdout
+    cur_file = "<unknown>"
+    for line in diff.splitlines():
+        if line.startswith("+++ b/"):
+            cur_file = line[6:]
+            continue
+        if line.startswith("+++ ") or line.startswith("--- "):
+            continue
+        if not line.startswith("+"):
+            continue
+        added_text = line[1:]
+        for pat in leak_res:
+            m = pat.search(added_text)
+            if m:
+                snippet = added_text.strip()
+                if len(snippet) > 90:
+                    snippet = snippet[:87] + "..."
+                violations.append(
+                    f"{cur_file} matched {pat.pattern} ({m.group(0)!r}): "
+                    f"{snippet}"
+                )
+
+    return violations
+
+
+def audit_range(
+    rev_range: str,
+    prefix_res: list[re.Pattern[str]],
+    exclude_paths: list[str],
+    leak_res: list[re.Pattern[str]],
+) -> dict[str, list[str]]:
+    commits = [
+        c
+        for c in git_bare(["rev-list", "--reverse", rev_range]).stdout.splitlines()
+        if c
+    ]
+    findings: dict[str, list[str]] = {}
+    for sha in commits:
+        v = scan_commit_leaks(sha, prefix_res, exclude_paths, leak_res)
+        if v:
+            findings[sha] = v
+    return findings
+
+
+def resolve_source_ref(cfg: SyncConfig, cli_source: str | None) -> tuple[str, str]:
+    if cli_source:
+        src_ref = cli_source
+    elif cfg.source_ref:
+        src_ref = cfg.source_ref
+    else:
+        cur = git_bare(["symbolic-ref", "--short", "HEAD"], check=False).stdout.strip()
+        src_ref = cur or "HEAD"
+
+    src_remote = cfg.source_remote
+    if not src_remote and "/" in src_ref:
+        maybe_remote = src_ref.split("/", 1)[0]
+        remotes = set(git_bare(["remote"]).stdout.splitlines())
+        if maybe_remote in remotes:
+            src_remote = maybe_remote
+
+    return src_remote, src_ref
+
+
+def resolve_sync_base(
+    cfg: SyncConfig,
+    source_ref: str,
+    target_branch: str,
+    cli_since: str | None,
+) -> str:
+    if cli_since:
+        return rev_parse(cli_since)
+
+    if ref_exists(cfg.watermark_ref):
+        wm = rev_parse(cfg.watermark_ref)
+        if is_ancestor(wm, source_ref):
+            return wm
+        log_warn(
+            f"Watermark {cfg.watermark_ref} ({wm[:7]}) is not an ancestor of "
+            f"{source_ref}; falling back to commit matching."
+        )
+
+    # Fallback: locate the most recent target commit on source_ref by
+    # (subject, author_date).
+    target_recent = git_bare(
+        ["rev-list", "-n", "50", f"refs/heads/{target_branch}"]
+    ).stdout.splitlines()
+    target_sigs = {commit_subject_and_author_date(c) for c in target_recent if c}
+
+    source_recent = git_bare(
+        ["rev-list", "-n", "200", source_ref]
+    ).stdout.splitlines()
+    for sc in source_recent:
+        if commit_subject_and_author_date(sc) in target_sigs:
+            log_info(
+                f"Auto-detected sync base on {source_ref}: "
+                f"{sc[:7]} {commit_subject(sc)}"
+            )
+            return sc
+
+    raise RuntimeError(
+        f"Unable to determine sync base on {source_ref}. "
+        f"Pass --since <commit> or run --reset-watermark <commit>."
+    )
+
+
+def build_existing_target_index(
+    target_head: str, target_remote_ref: str
+) -> tuple[set[str], set[tuple[str, str]]]:
+    """Build patch-id and (subject, author_date) sets for deduplication."""
+    commits = set(
+        git_bare(["rev-list", "-n", "120", target_head]).stdout.splitlines()
+    )
+    if ref_exists(target_remote_ref):
+        commits.update(
+            git_bare(
+                ["rev-list", "-n", "120", target_remote_ref]
+            ).stdout.splitlines()
+        )
+    patch_ids: set[str] = set()
+    sigs: set[tuple[str, str]] = set()
+    for c in commits:
+        if not c:
+            continue
+        pid = commit_patch_id(c)
+        if pid:
+            patch_ids.add(pid)
+        sigs.add(commit_subject_and_author_date(c))
+    return patch_ids, sigs
+
+
+def print_commit_list(rev_range: str) -> list[str]:
+    out = git_bare(
+        ["log", "--reverse", "--format=%h %ad %s", "--date=short", rev_range]
+    ).stdout.splitlines()
+    for idx, line in enumerate(out, 1):
+        print(f"  {idx:2d}. {line}")
+    return out
+
+
+def open_tig_review(rev_range: str) -> None:
+    if not shutil.which("tig"):
+        log_warn("tig is not installed; skipping interactive tig viewer.")
+        return
+    env = os.environ.copy()
+    env["GIT_DIR"] = str(DOTFILES_DIR)
+    env.pop("GIT_WORK_TREE", None)
+    log_info(f"Opening tig for {rev_range} (press 'q' when done reviewing)...")
+    subprocess.run(["tig", rev_range], env=env, check=False)
+
+
+def prompt_interactive_resolution(wt: Path, action: str, sha: str = "") -> bool:
+    if not sys.stdin.isatty():
+        return False
+    desc = f"{action} ({sha[:7]})" if sha else action
+    log_warn(
+        f"Conflict during {desc} in temporary worktree: {wt}\n"
+        f"    Resolve conflicts in the shell below, then run "
+        f"'git {action} --continue' (or '--skip') and 'exit 0'.\n"
+        f"    To abort the entire sync safely, run 'exit 1'."
+    )
+    shell = os.environ.get("SHELL", "/bin/bash")
+    res = subprocess.run([shell], cwd=wt, check=False)
+    return res.returncode == 0
+
+
+def parse_args() -> argparse.Namespace:
+    p = argparse.ArgumentParser(
+        prog="config-sync-github",
+        description=(
+            "Fetch GitHub dotfiles branch, rebase local github branch, "
+            "cherry-pick generic commits, audit for leaks, review in tig, "
+            "and push on confirmation."
+        ),
+    )
+    p.add_argument(
+        "--source",
+        help="Source branch/ref to sync generic commits from (overrides config).",
+    )
+    p.add_argument(
+        "--since",
+        help="Override starting commit on source ref instead of watermark.",
+    )
+    p.add_argument(
+        "--no-fetch",
+        action="store_true",
+        help="Skip fetching remotes before rebasing and syncing.",
+    )
+    p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview candidate classification without updating any branches.",
+    )
+    p.add_argument(
+        "--prepare-only",
+        action="store_true",
+        help=(
+            "Update local target branch and run leak audit, but do not open "
+            "tig or push."
+        ),
+    )
+    p.add_argument(
+        "--check-only",
+        action="store_true",
+        help="Run leak audit on existing unpushed commits without modifying refs.",
+    )
+    p.add_argument(
+        "--no-tig",
+        action="store_true",
+        help="Skip launching tig before the push confirmation prompt.",
+    )
+    p.add_argument(
+        "--yes",
+        action="store_true",
+        help="Push without prompting (only if leak audit passes cleanly).",
+    )
+    p.add_argument(
+        "--reset-watermark",
+        metavar="COMMIT",
+        help="Set the local sync watermark ref to COMMIT and exit.",
+    )
+    return p.parse_args()
+
+
+def _print_violations(findings: dict[str, list[str]], max_per_commit: int = 8) -> None:
+    for sha, reasons in findings.items():
+        print(f"  {RED}{sha[:7]}{NC} {commit_subject(sha)}")
+        for reason in reasons[:max_per_commit]:
+            print(f"    - {reason}")
+        if len(reasons) > max_per_commit:
+            print(
+                f"    - ... and {len(reasons) - max_per_commit} more "
+                f"violation(s)"
+            )
+
+
+def main() -> int:
+    args = parse_args()
+    if not DOTFILES_DIR.is_dir():
+        log_err(f"Dotfiles git directory not found: {DOTFILES_DIR}")
+        return 1
+
+    cfg = load_config()
+    if cfg.loaded_files:
+        log_info("Loaded sync config: " + ", ".join(cfg.loaded_files))
+
+    prefix_res = compile_regexes(cfg.exclude_prefixes)
+    leak_res = compile_regexes(cfg.leak_patterns)
+
+    target_remote_ref = f"{cfg.target_remote}/{cfg.target_remote_branch}"
+    target_head_ref = f"refs/heads/{cfg.target_branch}"
+
+    if args.reset_watermark:
+        sha = rev_parse(args.reset_watermark)
+        git_bare(["update-ref", cfg.watermark_ref, sha])
+        log_ok(f"Set {cfg.watermark_ref} -> {sha[:7]} ({commit_subject(sha)})")
+        return 0
+
+    if args.check_only:
+        if not ref_exists(target_head_ref) or not ref_exists(target_remote_ref):
+            log_err(
+                f"Missing ref: {target_head_ref} or {target_remote_ref}."
+            )
+            return 1
+        rev_range = f"{target_remote_ref}..{cfg.target_branch}"
+        log_info(f"Auditing unpushed commits in {rev_range}...")
+        findings = audit_range(rev_range, prefix_res, cfg.exclude_paths, leak_res)
+        if findings:
+            log_err(
+                f"Leak audit FAILED ({len(findings)} commit(s) flagged):"
+            )
+            _print_violations(findings)
+            return 1
+        lines = print_commit_list(rev_range)
+        log_ok(
+            f"Leak audit PASSED ({len(lines)} unpushed commit(s) ready for "
+            f"{target_remote_ref})."
+        )
+        return 0
+
+    source_remote, source_ref = resolve_source_ref(cfg, args.source)
+
+    # 1. Fetch target and source remotes
+    if not args.no_fetch:
+        log_info(f"Fetching remote '{cfg.target_remote}'...")
+        git_bare(["fetch", cfg.target_remote], capture=False)
+        if source_remote and source_remote != cfg.target_remote:
+            log_info(f"Fetching remote '{source_remote}'...")
+            git_bare(["fetch", source_remote], capture=False)
+
+    if not ref_exists(target_remote_ref):
+        log_err(f"Target remote ref '{target_remote_ref}' does not exist.")
+        return 1
+    if not ref_exists(source_ref):
+        log_err(f"Source ref '{source_ref}' does not exist.")
+        return 1
+
+    # Ensure $HOME is not currently checked out on target_branch
+    main_head_branch = git_bare(
+        ["symbolic-ref", "--short", "HEAD"], check=False
+    ).stdout.strip()
+    if main_head_branch == cfg.target_branch and not args.dry_run:
+        log_err(
+            f"$HOME is currently checked out on '{cfg.target_branch}'. "
+            f"Switch to your primary branch before running sync so $HOME is "
+            f"never disrupted."
+        )
+        return 1
+
+    if not ref_exists(target_head_ref):
+        if args.dry_run:
+            log_info(
+                f"Local branch '{cfg.target_branch}' does not exist yet; "
+                f"would initialize from {target_remote_ref}."
+            )
+            old_target_sha = rev_parse(target_remote_ref)
+        else:
+            old_target_sha = rev_parse(target_remote_ref)
+            git_bare(["update-ref", target_head_ref, old_target_sha])
+            log_info(
+                f"Created local branch '{cfg.target_branch}' at "
+                f"{target_remote_ref} ({old_target_sha[:7]})."
+            )
+    else:
+        old_target_sha = rev_parse(target_head_ref)
+
+    # 2. Discover candidate commits on source_ref
+    try:
+        base_sha = resolve_sync_base(
+            cfg, source_ref, cfg.target_branch, args.since
+        )
+    except RuntimeError as exc:
+        log_err(str(exc))
+        return 1
+
+    source_tip = rev_parse(source_ref)
+    candidates = [
+        c
+        for c in git_bare(
+            ["rev-list", "--reverse", f"{base_sha}..{source_tip}"]
+        ).stdout.splitlines()
+        if c
+    ]
+
+    existing_pids, existing_sigs = build_existing_target_index(
+        old_target_sha, target_remote_ref
+    )
+
+    to_pick: list[str] = []
+    skipped_work: list[tuple[str, str]] = []
+    skipped_dup: list[str] = []
+    blocked_mixed: list[tuple[str, list[str]]] = []
+    blocked_leak: list[tuple[str, list[str]]] = []
+
+    for sha in candidates:
+        subj = commit_subject(sha)
+        sig = commit_subject_and_author_date(sha)
+        pid = commit_patch_id(sha)
+        if sig in existing_sigs or (pid and pid in existing_pids):
+            skipped_dup.append(sha)
+            continue
+
+        prefix_hit = next(
+            (p.pattern for p in prefix_res if p.search(subj)), None
+        )
+        if prefix_hit:
+            skipped_work.append((sha, f"prefix {prefix_hit}"))
+            continue
+
+        files = commit_files(sha)
+        excl = [f for f in files if path_is_excluded(f, cfg.exclude_paths)]
+        gen = [f for f in files if f not in excl]
+
+        if not gen:
+            skipped_work.append((sha, "work-only paths"))
+            continue
+
+        if excl and gen:
+            blocked_mixed.append((sha, excl))
+            continue
+
+        violations = scan_commit_leaks(sha, prefix_res, cfg.exclude_paths, leak_res)
+        if violations:
+            blocked_leak.append((sha, violations))
+            continue
+
+        to_pick.append(sha)
+
+    print()
+    log_info(
+        f"Source scan ({base_sha[:7]}..{source_tip[:7]} on {source_ref}): "
+        f"{len(to_pick)} to pick, {len(skipped_work)} work skipped, "
+        f"{len(skipped_dup)} already synced, {len(blocked_mixed)} mixed, "
+        f"{len(blocked_leak)} leak-blocked."
+    )
+
+    if to_pick:
+        print(f" {BOLD}Commits to cherry-pick:{NC}")
+        for sha in to_pick:
+            print(f"   + {GREEN}{sha[:7]}{NC} {commit_subject(sha)}")
+
+    if skipped_work:
+        print(f" {BOLD}Work/private commits skipped:{NC}")
+        for sha, reason in skipped_work:
+            print(f"   - {YELLOW}{sha[:7]}{NC} {commit_subject(sha)} ({reason})")
+
+    if blocked_mixed:
+        print()
+        log_err(
+            "Mixed commits detected (touch BOTH generic and excluded work "
+            "paths). Split or sanitize these before syncing:"
+        )
+        for sha, excl in blocked_mixed:
+            print(f"   ! {RED}{sha[:7]}{NC} {commit_subject(sha)}")
+            for f in excl:
+                print(f"       excluded: {f}")
+
+    if blocked_leak:
+        print()
+        log_err(
+            "Candidate generic commits triggered the leak scanner. "
+            "Tag them with [Work:...] or sanitize before syncing:"
+        )
+        for sha, reasons in blocked_leak:
+            print(f"   ! {RED}{sha[:7]}{NC} {commit_subject(sha)}")
+            for r in reasons:
+                print(f"       {r}")
+
+    if blocked_mixed or blocked_leak:
+        return 1
+
+    if args.dry_run:
+        log_ok("Dry-run complete; no refs were modified.")
+        return 0
+
+    # 3. Rebase + cherry-pick inside an isolated temporary worktree
+    tmp_wt = Path(tempfile.mkdtemp(prefix="dotfiles-sync-github-"))
+    wt_added = False
+    try:
+        git_bare(
+            [
+                f"--work-tree={HOME}",
+                "worktree",
+                "add",
+                "--quiet",
+                "--detach",
+                str(tmp_wt),
+                old_target_sha,
+            ]
+        )
+        wt_added = True
+
+        # Rebase local target commits onto fetched target_remote_ref
+        log_info(
+            f"Rebasing '{cfg.target_branch}' onto '{target_remote_ref}' "
+            f"in temporary worktree..."
+        )
+        rebase_res = git_wt(tmp_wt, ["rebase", target_remote_ref], check=False)
+        if rebase_res.returncode != 0:
+            if not prompt_interactive_resolution(tmp_wt, "rebase"):
+                git_wt(tmp_wt, ["rebase", "--abort"], check=False)
+                log_err("Rebase aborted; local target branch left unchanged.")
+                return 1
+            if (tmp_wt / ".git").exists():
+                rebase_in_prog = git_wt(
+                    tmp_wt, ["rev-parse", "--git-path", "rebase-merge"]
+                ).stdout.strip()
+                if Path(rebase_in_prog).exists():
+                    git_wt(tmp_wt, ["rebase", "--abort"], check=False)
+                    log_err("Rebase was not completed; aborted safely.")
+                    return 1
+
+        # Cherry-pick clean generic commits in order
+        for sha in to_pick:
+            subj = commit_subject(sha)
+            log_info(f"Cherry-picking {sha[:7]} {subj}")
+            cp_res = git_wt(tmp_wt, ["cherry-pick", sha], check=False)
+            if cp_res.returncode != 0:
+                # Check if empty cherry-pick (already applied)
+                diff_cached = git_wt(
+                    tmp_wt, ["diff", "--cached", "--quiet"], check=False
+                )
+                unmerged = git_wt(
+                    tmp_wt, ["ls-files", "--unmerged"], check=False
+                ).stdout.strip()
+                if not unmerged and diff_cached.returncode == 0:
+                    log_warn(f"Skipping empty cherry-pick {sha[:7]} ({subj})")
+                    git_wt(tmp_wt, ["cherry-pick", "--skip"])
+                    continue
+
+                if not prompt_interactive_resolution(tmp_wt, "cherry-pick", sha):
+                    git_wt(tmp_wt, ["cherry-pick", "--abort"], check=False)
+                    log_err(
+                        "Cherry-pick aborted; local target branch left unchanged."
+                    )
+                    return 1
+
+        new_head_sha = git_wt(tmp_wt, ["rev-parse", "HEAD"]).stdout.strip()
+
+        # 4. Run full leak audit across ALL commits queued for push
+        audit_rev_range = f"{target_remote_ref}..{new_head_sha}"
+        log_info(
+            f"Running pre-push leak audit on {target_remote_ref}..HEAD..."
+        )
+        findings = audit_range(
+            audit_rev_range, prefix_res, cfg.exclude_paths, leak_res
+        )
+        if findings:
+            log_err(
+                f"Pre-push leak audit FAILED ({len(findings)} commit(s) "
+                f"flagged). Refusing to update '{cfg.target_branch}' or push!"
+            )
+            _print_violations(findings)
+            return 1
+        log_ok("Pre-push leak audit PASSED (0 work/secret violations).")
+
+        # Atomically advance target branch and sync watermark
+        git_bare(["update-ref", target_head_ref, new_head_sha, old_target_sha])
+        git_bare(["update-ref", cfg.watermark_ref, source_tip])
+        log_ok(
+            f"Updated '{cfg.target_branch}' -> {new_head_sha[:7]} "
+            f"(watermark -> {source_tip[:7]})."
+        )
+    finally:
+        if wt_added:
+            git_bare(
+                [
+                    f"--work-tree={HOME}",
+                    "worktree",
+                    "remove",
+                    "--force",
+                    str(tmp_wt),
+                ],
+                check=False,
+            )
+        shutil.rmtree(tmp_wt, ignore_errors=True)
+
+    # 5. Summarize commits queued for push, open tig, and confirm push
+    push_range = f"{target_remote_ref}..{cfg.target_branch}"
+    print()
+    print(f" {BOLD}Commits ready to push to {target_remote_ref}:{NC}")
+    queued = print_commit_list(push_range)
+
+    if not queued:
+        log_ok(f"'{cfg.target_branch}' is already up to date with {target_remote_ref}.")
+        return 0
+
+    if args.prepare_only:
+        print()
+        log_ok(
+            f"Prepared {len(queued)} commit(s) on '{cfg.target_branch}'. "
+            f"Run 'config sync-github' interactively to review in tig and push."
+        )
+        return 0
+
+    if not args.no_tig and sys.stdin.isatty() and sys.stdout.isatty():
+        open_tig_review(push_range)
+
+    if not args.yes:
+        if not sys.stdin.isatty():
+            log_warn(
+                "Non-interactive stdin detected; refusing to push without "
+                "--yes. Run interactively to confirm."
+            )
+            return 0
+        print()
+        answer = input(
+            f" 🚀 Push {len(queued)} commit(s) from '{cfg.target_branch}' "
+            f"to '{target_remote_ref}'? [y/N]: "
+        ).strip().lower()
+        if answer not in ("y", "yes"):
+            log_warn(
+                f"Push cancelled. Local branch '{cfg.target_branch}' remains "
+                f"updated."
+            )
+            return 0
+
+    push_spec = f"{cfg.target_branch}:{cfg.target_remote_branch}"
+    log_info(f"Pushing '{push_spec}' to '{cfg.target_remote}'...")
+    push_cmd = (
+        [str(CONFIG_BIN), "push", cfg.target_remote, push_spec]
+        if CONFIG_BIN.is_file()
+        else [
+            "git",
+            f"--git-dir={DOTFILES_DIR}",
+            "push",
+            cfg.target_remote,
+            push_spec,
+        ]
+    )
+    res = subprocess.run(push_cmd, check=False)
+    if res.returncode != 0:
+        log_err("Push failed.")
+        return res.returncode
+
+    log_ok(f"Pushed {len(queued)} commit(s) to {target_remote_ref}.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
