@@ -8,3 +8,11 @@
 .*
 # Ignore also all top level folders unless explicitely added
 */*
+
+# Explicit SSH privacy guardrails (never track local overrides, keys, or hosts)
+.ssh/config.d/*
+.ssh/known_hosts*
+.ssh/*_ed25519*
+.ssh/*.ssh_key
+.ssh/*.pub
+.ssh/id_*

@@ -135,6 +135,22 @@ To add a private API key for the `work` profile:
 - **Yazi & Zathura**: Integrated CLI file management with PDF previews and
   lightweight viewing.
 
+### SSH & Native `ssh-agent`
+
+Public SSH client defaults live in `~/.ssh/config` (with local host overrides
+in untracked `~/.ssh/config.d/*.conf`). Timed key caching (`AddKeysToAgent`)
+uses a native OpenSSH user service (`~/.config/systemd/user/ssh-agent.service`)
+and `~/.config/environment.d/ssh-agent.conf`.
+
+On Fedora hosts (run outside `toolbx`), mask GNOME's `gcr-ssh-agent` and enable
+the native service once:
+
+```bash
+systemctl --user mask gcr-ssh-agent.socket gcr-ssh-agent.service
+systemctl --user daemon-reload
+systemctl --user enable --now ssh-agent.service
+```
+
 ### Power Management & Appearance (Sway)
 - Use `$mod+Escape` to enter the system mode:
   - `l`: Lock screen
