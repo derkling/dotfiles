@@ -6,8 +6,15 @@ x-scheme-handler/http=google-chrome.desktop
 x-scheme-handler/https=google-chrome.desktop
 x-scheme-handler/about=google-chrome.desktop
 x-scheme-handler/unknown=google-chrome.desktop
+image/vnd.dwg=io.github.HakanSeven12.OpenCadStudio.desktop
+image/vnd.dxf=io.github.HakanSeven12.OpenCadStudio.desktop
+video/mp4=com.brave.Browser.desktop
+text/markdown=com.brave.Browser.desktop
 
 [Added Associations]
 application/octet-stream=gcr-viewer.desktop;
 application/pdf=org.pwmt.zathura.desktop;
 image/svg+xml=org.geeqie.Geeqie.desktop;
+image/jpeg=userapp-gthumb-TL1JS3.desktop;imv.desktop;
+video/mp4=com.brave.Browser.desktop;
+text/markdown=com.brave.Browser.desktop;
