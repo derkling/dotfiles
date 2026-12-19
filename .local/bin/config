@@ -111,10 +111,10 @@ if [[ "$1" == "push" ]]; then
         fi
 
         # Check for any "Work:" or "Private:" prefixed commits that would be pushed
-        if git $GIT_OPTS log "$RANGE" --oneline | grep -Eq "\[(Work|Private)([:\]]|$)"; then
+        if git $GIT_OPTS log "$RANGE" --oneline | grep -Eq '\[(Work|Private)(:|]|$)'; then
             echo -e " 🛑 ${RED}ERROR: Attempting to push work-related commits to GitHub!${NC}"
             echo -e " The following commits have a work/private prefix:"
-            git $GIT_OPTS log "$RANGE" --oneline | grep -E "\[(Work|Private)([:\]]|$)"
+            git $GIT_OPTS log "$RANGE" --oneline | grep -E '\[(Work|Private)(:|]|$)'
             exit 1
         fi
     fi
