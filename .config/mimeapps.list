@@ -10,3 +10,4 @@ x-scheme-handler/unknown=google-chrome.desktop
 [Added Associations]
 application/octet-stream=gcr-viewer.desktop;
 application/pdf=org.pwmt.zathura.desktop;
+image/svg+xml=org.geeqie.Geeqie.desktop;
