@@ -2,12 +2,12 @@
 
 [[mgr.prepend_keymap]]
 on   = [ "<C-Enter>" ]
-run  = "shell 'test -d \"$1\" && cd \"$1\" && exec ${SHELL:-bash}' --block"
+run  = "shell 'test -d %h && cd %h && exec ${SHELL:-bash}' --block"
 desc = "Open shell inside hovered directory"
 
 [[mgr.prepend_keymap]]
 on   = [ "U" ]
-run  = '''shell 'for f in "$@"; do case "$f" in *.tar|*.tar.gz|*.tgz|*.tar.bz2|*.tbz2|*.tar.xz|*.txz|*.tar.zst) tar -xvf "$f" ;; *.zip) unzip "$f" || 7z x "$f" ;; *.7z|*.rar|*.cab|*.arj|*.iso) 7z x "$f" || 7za x "$f" ;; *.gz) gunzip -k "$f" ;; *.bz2) bunzip2 -k "$f" ;; *.xz) unxz -k "$f" ;; *.zst) unzstd "$f" ;; esac; done' --block --confirm'''
+run  = '''shell 'for f in %s; do case "$f" in *.tar|*.tar.gz|*.tgz|*.tar.bz2|*.tbz2|*.tar.xz|*.txz|*.tar.zst) tar -xvf "$f" ;; *.zip) unzip "$f" || 7z x "$f" ;; *.7z|*.rar|*.cab|*.arj|*.iso) 7z x "$f" || 7za x "$f" ;; *.gz) gunzip -k "$f" ;; *.bz2) bunzip2 -k "$f" ;; *.xz) unxz -k "$f" ;; *.zst) unzstd "$f" ;; esac; done' --block --confirm'''
 desc = "Uncompress selected archive(s) in current directory"
 
 [[mgr.prepend_keymap]]

@@ -12,19 +12,19 @@ linemode       = "size"
 
 [opener]
 edit = [
-	{ run = '${EDITOR:-vi} "$@"', block = true, desc = "Edit with Editor" },
+	{ run = '${EDITOR:-vi} %s', block = true, desc = "Edit with Editor" },
 ]
 open = [
-	{ run = 'xdg-open "$1"', orphan = true, desc = "Open with Default App" },
+	{ run = 'xdg-open %s1', orphan = true, desc = "Open with Default App" },
 ]
 zathura = [
-	{ run = 'zathura "$1"', orphan = true, desc = "Open with Zathura" },
+	{ run = 'zathura %s1', orphan = true, desc = "Open with Zathura" },
 ]
 geeqie = [
-	{ run = 'command -v geeqie >/dev/null && geeqie "$1"', orphan = true, desc = "Open with Geeqie" },
+	{ run = 'command -v geeqie >/dev/null && geeqie %s1', orphan = true, desc = "Open with Geeqie" },
 ]
 gwenview = [
-	{ run = 'command -v gwenview >/dev/null && gwenview "$1"', orphan = true, desc = "Open with Gwenview" },
+	{ run = 'command -v gwenview >/dev/null && gwenview %s1', orphan = true, desc = "Open with Gwenview" },
 ]
 
 [open]
