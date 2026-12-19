@@ -55,8 +55,9 @@ case $hostname in
 	# Wallpaper
         swaymsg 'output "*" bg "~/Pictures/Wallpapers/current" fill'
 
-        # Output configuration for Dell Laptop
-        swaymsg 'output "eDP-1" resolution 1920x1080 pos 0 0 scale 1'
+        # Output configuration is managed by the kanshi systemd user service:
+        #   Config: ~/.config/kanshi/config
+        #   Status: systemctl --user status kanshi.service && kanshictl status
         ;;
 
     "derkling5")

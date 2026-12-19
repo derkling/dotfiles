@@ -1,0 +1,23 @@
+# Kanshi dynamic display profiles
+#
+# Match outputs by "<make> <model> <serial>" so profiles stay safe across
+# multiple hosts sharing dotfiles.
+#
+# Manual adjustments & adding a new external monitor:
+# 1. Connect the monitor and use `wdisplays` to manually arrange resolution,
+#    position, scale, and transform.
+# 2. Run `swaymsg -t get_outputs` to inspect each output's description
+#    ('<make> <model> <serial>'), current mode, position, and scale.
+# 3. Add a new `profile <name> { ... }` block below listing every connected
+#    output in that setup.
+# 4. Reload with `kanshictl reload` (or `systemctl --user reload kanshi`)
+#    and verify the active profile with `kanshictl status`.
+
+profile darkstar25_undocked {
+	output "Sharp Corporation 0x1420 Unknown" enable mode 1920x1080@59.934Hz position 0,0 scale 1
+}
+
+profile darkstar25_home {
+	output "Sharp Corporation 0x1420 Unknown" enable mode 1920x1080@59.934Hz position 0,1080 scale 1
+	output "Lenovo Group Limited LEN T32p-20 VNA5088K" enable mode 1920x1200@59.950Hz position 1920,0 scale 1
+}
